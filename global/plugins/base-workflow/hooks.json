@@ -1,0 +1,17 @@
+{
+  "autonomy-safety-gate": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/safety-gate.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

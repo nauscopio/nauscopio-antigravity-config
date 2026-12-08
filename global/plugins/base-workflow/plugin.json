@@ -1,0 +1,12 @@
+{
+  "name": "base-workflow",
+  "displayName": "Base Workflow",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "description": "Spec-driven engineering workflow for Antigravity: concise global operating invariants, parallel slice delivery with SPEC.md and DECISIONS.md, adversarial diff review, and an optional command safety hook.",
+  "suggestedPrompts": [
+    "Plan a new feature in SPEC.md using the spec-delivery workflow",
+    "Run an adversarial diff review against SPEC.md before opening a draft PR",
+    "Write a HANDOFF.md snapshot so I can continue cleanly in a fresh session"
+  ]
+}

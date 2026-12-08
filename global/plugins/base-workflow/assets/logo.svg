@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="tile-bg" x1="13" y1="13" x2="115" y2="115" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="tile-ring" x1="13" y1="13" x2="115" y2="115" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#818CF8" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#E879F9" stop-opacity="0.75"/>
+    </linearGradient>
+    <linearGradient id="neon-stroke" x1="36" y1="88" x2="92" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="55%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="13" y="13" width="102" height="102" rx="24" fill="url(#tile-bg)" stroke="url(#tile-ring)" stroke-width="2.5"/>
+
+  <path d="M38 86 V42 L64 80 L90 42" stroke="url(#neon-stroke)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <circle cx="38" cy="86" r="5" fill="#22D3EE"/>
+  <circle cx="38" cy="42" r="5" fill="#38BDF8"/>
+  <circle cx="64" cy="80" r="5" fill="#A78BFA"/>
+
+  <path d="M90 31 L92.6 39.4 L101 42 L92.6 44.6 L90 53 L87.4 44.6 L79 42 L87.4 39.4 Z" fill="#F472B6"/>
+</svg>
