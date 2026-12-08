@@ -15,6 +15,8 @@ SVG_NS = "{http://www.w3.org/2000/svg}"
 XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
 FRAGMENT_URL = re.compile(r"""url\(\s*['"]?#([^\s'")]+)['"]?\s*\)""")
 JSDELIVR_UNPINNED = re.compile(r"cdn\.jsdelivr\.net/[^\s\"'<>]*@(?:main|latest)(?:[/?#\"'\s]|$)", re.IGNORECASE)
+JSDELIVR_NAUSCOPIO = re.compile(r"cdn\.jsdelivr\.net/gh/nauscopio/nauscopio-assets@([^/?#\"'\s<>]+)", re.IGNORECASE)
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
 AFFILIATE_OR_UTM = re.compile(r"(?:\?|&)(?:tag=|utm_)", re.IGNORECASE)
 DRAFT_TODO = re.compile(r"\bTODO\b")
 DRAFT_PENDING = re.compile(r"pendiente de redactar", re.IGNORECASE)
@@ -26,6 +28,10 @@ EMBARGO_MARKERS = ("DESCOMENTAR AL PUBLICAR", "UNCOMMENT WHEN PUBLISHING")
 def check_jsdelivr(text, findings):
     for match in JSDELIVR_UNPINNED.finditer(text):
         findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
+    for match in JSDELIVR_NAUSCOPIO.finditer(text):
+        ref = match.group(1)
+        if ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
+            findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres ({match.group(0).strip()})")
 
 
 class SvgChecks:

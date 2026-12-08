@@ -6,7 +6,7 @@
 - Código mínimo y quirúrgico: declara supuestos si hay ambigüedad real; no añadas abstracciones especulativas ni refactorices, reformatees o toques código y comentarios ajenos al cambio pedido.
 - Reglas del proyecto (`AGENTS.md` / `.agents/rules/`) prevalecen sobre plugins globales.
 - Usa siempre el agente predeterminado (sin agentes personalizados); valida cambios multiarchivo o previos a publicar en solo lectura con `verify-readonly`.
-- Elige primero herramienta/permisos, después modelo (Neon Low por defecto; Medium/Pro solo para auditorías complejas o arquitectura). No cambies modelo, esfuerzo ni Plan Mode a mitad de sesión (rompe el prompt cache).
+- Elige primero herramienta/permisos, después modelo (Neon Low por defecto; Medium/Pro solo para auditorías complejas o arquitectura). Evita cambios innecesarios de modelo, esfuerzo o Plan Mode a mitad de sesión para no degradar la reutilización del contexto.
 - Archivos extensos (`>300` líneas, HTML/Markdown/logs): léelos por rangos (`batch_search` + `read_file` con `StartLine`/`EndLine`) y edítalos en local con parches quirúrgicos (`apply_edits`/`edit_file`) o scripts, nunca pegándolos completos.
 - Delega capturas PNG largas (>3–4) o inspecciones visuales en sesiones extensas a un subagente que devuelva solo texto; al invocar `browser`, dale 3–5 comprobaciones cerradas.
 - Trabaja con el workspace del proyecto abierto (en chats generales, sin abrir workspaces pesados) y usa `/compact` o chat limpio cada ~15–25 turnos o al cambiar de entregable.
