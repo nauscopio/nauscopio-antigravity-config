@@ -16,9 +16,11 @@ nauscopio-antigravity-config/
 │       └── chatgpt-second-opinion/        # Segunda opinión de solo lectura vía @openai/codex
 ├── examples/
 │   └── nauscopio/
-│       ├── AGENTS.md                      # Reglas de proyecto ligeras (28 líneas)
+│       ├── AGENTS.md                                  # Reglas de proyecto ligeras (28 líneas)
+│       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
+│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Versión compacta para Custom Instructions o Gems
 │       └── tools/
-│           └── validate_local.py          # Puerta determinista en Python stdlib (11 checks)
+│           └── validate_local.py                      # Puerta determinista en Python stdlib (11 checks)
 ├── .gitignore
 └── README.md
 ```
