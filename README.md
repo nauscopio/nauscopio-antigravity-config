@@ -2,7 +2,7 @@
 
 Configuración ligera y probada de **Antigravity** utilizada en el proyecto **Nauscopio**.
 
-**Principio:** menos andamio, cero MCPs innecesarios y más verificación determinista en shell (`validate_local.py`, `unittest`) frente a prompts inflados.
+**Principio:** menos andamio, MCPs selectivos solo ante necesidad real (datos públicos en local) y más verificación determinista en shell y hooks (`validate_local.py`, `stop-check.mjs`, `unittest`) frente a prompts inflados.
 
 ## Estructura
 
@@ -10,12 +10,17 @@ Configuración ligera y probada de **Antigravity** utilizada en el proyecto **Na
 nauscopio-antigravity-config/
 ├── global/
 │   ├── GEMINI.md                          # Reglas globales del usuario
+│   ├── mcp_config.example.json            # Ejemplo saneado de MCPs selectivos (INE local + World Bank Data360)
 │   ├── plugins/
-│   │   └── base-workflow/                 # Flujo base (spec-delivery, adversarial-review, deep-research, verify-readonly)
+│   │   └── base-workflow/                 # Flujo base (spec-delivery, adversarial-review, deep-research, verify-readonly + hooks)
 │   └── skills/
-│       └── chatgpt-second-opinion/        # Segunda opinión de solo lectura vía @openai/codex
+│       ├── chatgpt-second-opinion/        # Segunda opinión de solo lectura vía @openai/codex
+│       └── swarm-protocol/                # Protocolo adaptativo (fases 0–5) solo para sesiones /swarm
 ├── examples/
 │   └── nauscopio/
+│       ├── .agents/
+│       │   ├── hooks.json                 # Hook Stop del proyecto (nauscopio-stop-check)
+│       │   └── hooks/stop-check.mjs       # Ejecuta unittest y node --check al detectar cambios en tools/ o assets/
 │       ├── AGENTS.md                                  # Reglas de proyecto ligeras (28 líneas)
 │       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
 │       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Versión compacta para Custom Instructions o Gems
@@ -32,9 +37,11 @@ Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Downl
 | Origen en este repo | Destino en Windows | Destino en macOS / Linux |
 | :--- | :--- | :--- |
 | `global/GEMINI.md` | `%USERPROFILE%\.gemini\config\GEMINI.md` | `~/.gemini/config/GEMINI.md` |
+| `global/mcp_config.example.json` | Copiar y adaptar ruta local a `%USERPROFILE%\.gemini\config\mcp_config.json` (opcional) | `~/.gemini/config/mcp_config.json` (opcional) |
 | `global/plugins/base-workflow/` | `%USERPROFILE%\.gemini\config\plugins\base-workflow\` | `~/.gemini/config/plugins/base-workflow/` |
 | `global/skills/chatgpt-second-opinion/` | `%USERPROFILE%\.gemini\config\skills\chatgpt-second-opinion\` | `~/.gemini/config/skills/chatgpt-second-opinion/` |
-| `examples/nauscopio/` | Referencia para la raíz de tu propio proyecto (`AGENTS.md` + `tools/`) | Referencia para la raíz de tu propio proyecto |
+| `global/skills/swarm-protocol/` | `%USERPROFILE%\.gemini\config\skills\swarm-protocol\` | `~/.gemini/config/skills/swarm-protocol/` |
+| `examples/nauscopio/` | Referencia para la raíz de tu propio proyecto (`AGENTS.md`, `.agents/hooks*` y `tools/`) | Referencia para la raíz de tu propio proyecto |
 
 ## Seguridad
 

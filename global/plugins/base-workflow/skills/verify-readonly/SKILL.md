@@ -20,4 +20,4 @@ Actúa estrictamente en **solo lectura**. **Nunca** edites archivos, hagas `git 
 ## Salida
 Responde **únicamente** con:
 - `[ACCEPTED]` + resumen breve con los comandos ejecutados y sus resultados si todo pasa; o
-- `[REJECTED]` + lista numerada de correcciones exactas (`archivo:línea`) si falla cualquier comprobación.
+- `[REJECTED]` + lista numerada de correcciones exactas (`archivo:línea`) si falla cualquier comprobación, cerrando con una última línea `LESSON: <error en una frase, sin culpas>` para alimentar `/learn` o `team/lessons.md`.

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ine": {
+      "command": "<RUTA_LOCAL>/ine-mcp/.venv/Scripts/ine-mcp.exe",
+      "args": []
+    },
+    "worldbank-data360": {
+      "url": "https://maimcpext.worldbank.org/ext/data360/mcp"
+    }
+  }
+}
