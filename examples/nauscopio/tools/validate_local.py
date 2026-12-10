@@ -124,18 +124,24 @@ def css_delimiters(code):
     return f"delimitadores sin cerrar: {''.join(stack)}" if stack else None
 
 
-def _collect_article_meta(obj, languages, versions):
+def _collect_article_meta(obj, languages, versions, findings=None):
     if isinstance(obj, list):
         for item in obj:
-            _collect_article_meta(item, languages, versions)
+            _collect_article_meta(item, languages, versions, findings)
         return
     if not isinstance(obj, dict):
         return
     if "@graph" in obj:
-        _collect_article_meta(obj["@graph"], languages, versions)
+        _collect_article_meta(obj["@graph"], languages, versions, findings)
+    if "@type" not in obj:
+        return
     types = obj.get("@type", [])
     if not isinstance(types, list):
         types = [types]
+    if any(not isinstance(t, str) for t in types):
+        if findings is not None:
+            findings.append("COD-07: @type de JSON-LD contiene un tipo no válido")
+        return
     if any(t in ARTICLE_TYPES for t in types):
         in_lang = obj.get("inLanguage")
         if isinstance(in_lang, str) and in_lang.strip():
@@ -314,7 +320,7 @@ class HtmlChecksParser(HTMLParser):
                     try:
                         obj = json.loads(raw, parse_constant=_reject_json_constant)
                         self.json_ld_objects.append(obj)
-                        _collect_article_meta(obj, self.json_ld_languages, self.versions)
+                        _collect_article_meta(obj, self.json_ld_languages, self.versions, self.checks.findings)
                     except ValueError as err:
                         self.checks.findings.append(f"COD-07: JSON-LD inválido ({err})")
                 self.in_json_ld = False
@@ -482,8 +488,8 @@ def compare_base(current_path, base_path):
     """Detecta pérdidas de IDs, scripts, estilos o cambio de idioma respecto a una base previa."""
     _, current = inspect_html(current_path)
     base_findings, base = inspect_html(base_path)
-    findings = []
-    if not base["ids"] and not base["inline_js_count"] and not base["style_count"] and not base_findings:
+    findings = [f"Base no válida: {item}" for item in base_findings]
+    if not base["ids"] and not base["inline_js_count"] and not base["style_count"] and not findings:
         return ["SIN ACCESO: la base no contiene IDs, JavaScript ni estilos que comparar"]
     if base["languages"] and current["languages"] and base["languages"] != current["languages"]:
         findings.append("COD-03: la base y el candidato declaran idiomas distintos")
@@ -564,19 +570,32 @@ def main(argv=None):
             print(f"{label}: {finding}", file=sys.stderr)
 
     for path in args.files:
-        try:
-            if args.pair:
+        if args.pair:
+            try:
                 fa, fb, fp = compare_pair(path, args.pair, check_js=args.check_js, notes=notes)
+            except OSError:
+                for p in (path, args.pair):
+                    try:
+                        report(str(p), validate(p, check_js=args.check_js, notes=notes), "comprobaciones estáticas correctas")
+                    except OSError as error:
+                        report(str(p), [f"SIN ACCESO: {error}"], "")
+                    except (ValueError, ElementTree.ParseError) as error:
+                        report(str(p), [str(error)], "")
+                report(f"PARIDAD ({path.name} <-> {args.pair.name})", ["SIN ACCESO: cotejo incompleto"], "")
+            except (ValueError, ElementTree.ParseError) as error:
+                report(str(path), [str(error)], "")
+            else:
                 report(str(path), fa, "comprobaciones estáticas correctas")
                 report(str(args.pair), fb, "comprobaciones estáticas correctas")
                 report(f"PARIDAD ({path.name} <-> {args.pair.name})", fp, "paridad estructural correcta")
-            else:
+        else:
+            try:
                 findings = validate(path, check_js=args.check_js, notes=notes)
                 report(str(path), findings, "comprobaciones estáticas correctas")
-        except OSError as error:
-            report(str(path), [f"SIN ACCESO: {error}"], "")
-        except (ValueError, ElementTree.ParseError) as error:
-            report(str(path), [str(error)], "")
+            except OSError as error:
+                report(str(path), [f"SIN ACCESO: {error}"], "")
+            except (ValueError, ElementTree.ParseError) as error:
+                report(str(path), [str(error)], "")
 
         if args.base:
             try:
