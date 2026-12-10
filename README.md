@@ -25,7 +25,7 @@ nauscopio-antigravity-config/
 │       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
 │       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Versión compacta para Custom Instructions o Gems
 │       └── tools/
-│           └── validate_local.py                      # Puerta determinista en Python stdlib (11 checks)
+│           └── validate_local.py                      # Puerta determinista en Python stdlib (HTML/CSS/SVG/ARIA/GOV-10, --check-js, --pair)
 ├── .gitignore
 └── README.md
 ```
