@@ -445,22 +445,19 @@ def inspect_html(path, *, check_js=False, notes=None):
     return checks.results(), meta
 
 
-def compare_pair(path_a, path_b, *, check_js=False, notes=None):
-    """Comprueba paridad estructural básica entre dos ediciones HTML (p. ej. ES/EN)."""
-    findings_a, meta_a = inspect_html(path_a, check_js=check_js, notes=notes)
-    findings_b, meta_b = inspect_html(path_b, check_js=check_js, notes=notes)
+def _diff_pair_meta(name_a, meta_a, name_b, meta_b):
     pair_findings = []
 
     only_a = sorted(meta_a["ids"] - meta_b["ids"])
     only_b = sorted(meta_b["ids"] - meta_a["ids"])
     if only_a:
-        pair_findings.append(f"TRA-01: IDs solo en {path_a.name} ({len(only_a)}): {', '.join(only_a[:8])}")
+        pair_findings.append(f"TRA-01: IDs solo en {name_a} ({len(only_a)}): {', '.join(only_a[:8])}")
     if only_b:
-        pair_findings.append(f"TRA-01: IDs solo en {path_b.name} ({len(only_b)}): {', '.join(only_b[:8])}")
+        pair_findings.append(f"TRA-01: IDs solo en {name_b} ({len(only_b)}): {', '.join(only_b[:8])}")
 
     if meta_a["svg_count"] != meta_b["svg_count"]:
         pair_findings.append(
-            f"TRA-01: distinto número de SVG ({path_a.name}={meta_a['svg_count']} vs {path_b.name}={meta_b['svg_count']})"
+            f"TRA-01: distinto número de SVG ({name_a}={meta_a['svg_count']} vs {name_b}={meta_b['svg_count']})"
         )
     if meta_a["img_srcs"] != meta_b["img_srcs"]:
         pair_findings.append("TRA-01: las fuentes src de <img> no coinciden entre pares")
@@ -481,7 +478,14 @@ def compare_pair(path_a, path_b, *, check_js=False, notes=None):
             f"TRA-01: versión distinta o ausente ({sorted(meta_a['versions'])} frente a {sorted(meta_b['versions'])})"
         )
 
-    return findings_a, findings_b, sanitize_findings(pair_findings)
+    return sanitize_findings(pair_findings)
+
+
+def compare_pair(path_a, path_b, *, check_js=False, notes=None):
+    """Comprueba paridad estructural básica entre dos ediciones HTML (p. ej. ES/EN)."""
+    findings_a, meta_a = inspect_html(path_a, check_js=check_js, notes=notes)
+    findings_b, meta_b = inspect_html(path_b, check_js=check_js, notes=notes)
+    return findings_a, findings_b, _diff_pair_meta(path_a.name, meta_a, path_b.name, meta_b)
 
 
 def compare_base(current_path, base_path):
@@ -571,23 +575,21 @@ def main(argv=None):
 
     for path in args.files:
         if args.pair:
-            try:
-                fa, fb, fp = compare_pair(path, args.pair, check_js=args.check_js, notes=notes)
-            except OSError:
-                for p in (path, args.pair):
-                    try:
-                        report(str(p), validate(p, check_js=args.check_js, notes=notes), "comprobaciones estáticas correctas")
-                    except OSError as error:
-                        report(str(p), [f"SIN ACCESO: {error}"], "")
-                    except (ValueError, ElementTree.ParseError) as error:
-                        report(str(p), [str(error)], "")
-                report(f"PARIDAD ({path.name} <-> {args.pair.name})", ["SIN ACCESO: cotejo incompleto"], "")
-            except (ValueError, ElementTree.ParseError) as error:
-                report(str(path), [str(error)], "")
-            else:
-                report(str(path), fa, "comprobaciones estáticas correctas")
-                report(str(args.pair), fb, "comprobaciones estáticas correctas")
+            metas = {}
+            for p in (path, args.pair):
+                try:
+                    findings, meta = inspect_html(p, check_js=args.check_js, notes=notes)
+                    report(str(p), findings, "comprobaciones estáticas correctas")
+                    metas[p] = meta
+                except OSError as error:
+                    report(str(p), [f"SIN ACCESO: {error}"], "")
+                except (ValueError, ElementTree.ParseError) as error:
+                    report(str(p), [str(error)], "")
+            if path in metas and args.pair in metas:
+                fp = _diff_pair_meta(path.name, metas[path], args.pair.name, metas[args.pair])
                 report(f"PARIDAD ({path.name} <-> {args.pair.name})", fp, "paridad estructural correcta")
+            else:
+                report(f"PARIDAD ({path.name} <-> {args.pair.name})", ["SIN ACCESO: cotejo incompleto"], "")
         else:
             try:
                 findings = validate(path, check_js=args.check_js, notes=notes)
