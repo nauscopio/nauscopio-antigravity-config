@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
+// Opt-in only: never promote untrusted repository text into system instructions.
+if (process.env.NAUSCOPIO_TRUSTED_LESSONS !== "1") {
+  process.stdout.write("{}");
+  process.exit(0);
+}
+
 const raw = fs.readFileSync(0, "utf8").trim();
 if (!raw) {
   process.stdout.write("{}");
@@ -21,13 +27,19 @@ if (!root) {
   process.exit(0);
 }
 
-const lessonsFile = path.join(root, "team", "lessons.md");
-if (!fs.existsSync(lessonsFile)) {
+const resolvedRoot = path.resolve(root);
+const lessonsFile = path.resolve(resolvedRoot, "team", "lessons.md");
+if (!lessonsFile.startsWith(resolvedRoot + path.sep) || !fs.existsSync(lessonsFile)) {
   process.stdout.write("{}");
   process.exit(0);
 }
 
 try {
+  const stat = fs.statSync(lessonsFile);
+  if (!stat.isFile() || stat.size > 32768) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
   const content = fs.readFileSync(lessonsFile, "utf8");
   const active = content.split("## Retired")[0] ?? "";
   const lines = active
@@ -41,11 +53,10 @@ try {
     process.exit(0);
   }
 
-  const msg =
-    "Team lessons (newest last, override defaults):\n" + lines.join("\n");
+  // Advisory note only (never systemMessage / never overrides system rules).
   process.stdout.write(
     JSON.stringify({
-      injectSteps: [{ systemMessage: { systemMessage: msg } }],
+      note: `Trusted lessons available in team/lessons.md (${lines.length} entries).`,
     })
   );
 } catch {

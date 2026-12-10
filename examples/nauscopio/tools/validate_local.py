@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
-from urllib.parse import unquote
+from urllib.parse import parse_qsl, unquote, urlsplit
 from xml.etree import ElementTree
 
 
@@ -264,6 +264,15 @@ class HtmlChecksParser(HTMLParser):
                 if attr_map.get(attr):
                     self.aria_targets.extend(attr_map[attr].split())
 
+        if tag in ("script", "link", "img"):
+            attr_url = attr_map.get("href" if tag == "link" else "src", "").strip()
+            if "cdn.jsdelivr.net" in attr_url.lower():
+                url_findings = []
+                check_jsdelivr(attr_url, url_findings)
+                for item in url_findings:
+                    if item not in self.checks.findings:
+                        self.checks.findings.append(item)
+
         if tag == "img":
             src = attr_map.get("src", "").strip()
             self.img_srcs.append(src)
@@ -280,7 +289,12 @@ class HtmlChecksParser(HTMLParser):
                 if "noopener" not in rel_tokens:
                     self.checks.findings.append('CNT-06: <a target="_blank"> sin rel="noopener"')
             if AFFILIATE_OR_UTM.search(href):
-                self.checks.findings.append(f"CNT-01: enlace con parámetro promocional o referido ({href})")
+                bad_params = sorted({
+                    k for k, _ in parse_qsl(urlsplit(href).query, keep_blank_values=True)
+                    if k.lower() == "tag" or k.lower().startswith("utm_")
+                })
+                label = ", ".join(bad_params) if bad_params else "utm/tag"
+                self.checks.findings.append(f"CNT-01: enlace con parámetro promocional o referido ({label})")
 
         if tag not in VOID_TAGS:
             self.tag_stack.append((tag, line))
@@ -392,10 +406,15 @@ def check_js_syntax(blocks, findings):
         if not code.strip():
             findings.append(f"COD-03: bloque JS vacío (L{line})")
             continue
-        mode = "module" if is_module else "commonjs"
+        mode = "module" if is_module else "script"
+        cmd = (
+            [node, "--check", "--input-type=module", "-"]
+            if is_module
+            else [node, "-e", 'const fs=require("fs"),vm=require("vm");new vm.Script(fs.readFileSync(0,"utf8"));']
+        )
         try:
             proc = subprocess.run(
-                [node, "--check", f"--input-type={mode}", "-"],
+                cmd,
                 input=code.encode("utf-8"),
                 capture_output=True,
                 timeout=15,
@@ -490,12 +509,19 @@ def compare_pair(path_a, path_b, *, check_js=False, notes=None):
 
 def compare_base(current_path, base_path):
     """Detecta pérdidas de IDs, scripts, estilos o cambio de idioma respecto a una base previa."""
+    try:
+        if current_path.resolve() == base_path.resolve():
+            return ["COD-03: --base apunta al mismo archivo que el candidato"]
+    except OSError:
+        pass
     _, current = inspect_html(current_path)
     base_findings, base = inspect_html(base_path)
     findings = [f"Base no válida: {item}" for item in base_findings]
     if not base["ids"] and not base["inline_js_count"] and not base["style_count"] and not findings:
         return ["SIN ACCESO: la base no contiene IDs, JavaScript ni estilos que comparar"]
-    if base["languages"] and current["languages"] and base["languages"] != current["languages"]:
+    if base["languages"] and not current["languages"]:
+        findings.append("COD-03: desapareció el idioma declarado respecto a la base")
+    elif base["languages"] and current["languages"] and base["languages"] != current["languages"]:
         findings.append("COD-03: la base y el candidato declaran idiomas distintos")
     missing = sorted(base["ids"] - current["ids"])
     if missing:
@@ -579,12 +605,12 @@ def main(argv=None):
             for p in (path, args.pair):
                 try:
                     findings, meta = inspect_html(p, check_js=args.check_js, notes=notes)
-                    report(str(p), findings, "comprobaciones estáticas correctas")
+                    report(p.name, findings, "comprobaciones estáticas correctas")
                     metas[p] = meta
                 except OSError as error:
-                    report(str(p), [f"SIN ACCESO: {error}"], "")
-                except (ValueError, ElementTree.ParseError) as error:
-                    report(str(p), [str(error)], "")
+                    report(p.name, [f"SIN ACCESO: {type(error).__name__}"], "")
+                except (ValueError, LookupError, ElementTree.ParseError) as error:
+                    report(p.name, sanitize_findings([str(error)]), "")
             if path in metas and args.pair in metas:
                 fp = _diff_pair_meta(path.name, metas[path], args.pair.name, metas[args.pair])
                 report(f"PARIDAD ({path.name} <-> {args.pair.name})", fp, "paridad estructural correcta")
@@ -593,20 +619,20 @@ def main(argv=None):
         else:
             try:
                 findings = validate(path, check_js=args.check_js, notes=notes)
-                report(str(path), findings, "comprobaciones estáticas correctas")
+                report(path.name, findings, "comprobaciones estáticas correctas")
             except OSError as error:
-                report(str(path), [f"SIN ACCESO: {error}"], "")
-            except (ValueError, ElementTree.ParseError) as error:
-                report(str(path), [str(error)], "")
+                report(path.name, [f"SIN ACCESO: {type(error).__name__}"], "")
+            except (ValueError, LookupError, ElementTree.ParseError) as error:
+                report(path.name, sanitize_findings([str(error)]), "")
 
         if args.base:
             try:
                 fb = compare_base(path, args.base)
                 report(f"CONSERVACIÓN ({path.name} vs {args.base.name})", fb, "sin pérdidas respecto a la base")
             except OSError as error:
-                report("CONSERVACIÓN", [f"SIN ACCESO: {error}"], "")
-            except ValueError as error:
-                report("CONSERVACIÓN", [str(error)], "")
+                report("CONSERVACIÓN", [f"SIN ACCESO: {type(error).__name__}"], "")
+            except (ValueError, LookupError) as error:
+                report("CONSERVACIÓN", sanitize_findings([str(error)]), "")
 
     for note in notes:
         print(note)

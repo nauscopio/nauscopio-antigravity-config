@@ -1,0 +1,337 @@
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+
+from tools import validate_local as vl
+from tools.validate_local import compare_base, compare_pair, css_delimiters, main, validate
+
+
+class ValidateLocalTests(unittest.TestCase):
+    def _write_and_validate(self, filename, content):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / filename
+            path.write_text(content, encoding="utf-8")
+            return validate(path)
+
+    def test_html_limpio_sin_hallazgos(self):
+        html = """<!doctype html>
+<html lang="es">
+<head>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle"}</script>
+</head>
+<body>
+  <h1 id="inicio">Informe</h1>
+  <a href="#inicio">Volver</a>
+  <a href="https://ejemplo.org" target="_blank" rel="noopener">Fuente</a>
+  <img src="foto.png" alt="">
+  <p>En todo caso, el resultado es claro.</p>
+  <svg viewBox="0 0 10 10"><rect id="r1" width="10" height="10"/></svg>
+</body>
+</html>"""
+        self.assertEqual(self._write_and_validate("ok.html", html), [])
+
+    def test_checks_originales_svg_y_xml(self):
+        html = '<svg height="auto"><use href="#missing"/><rect id="dup"/><rect id="dup"/></svg>'
+        findings = self._write_and_validate("svg.html", html)
+        self.assertTrue(any("REG-03" in f for f in findings))
+        self.assertTrue(any("REG-22: ID SVG duplicado: dup" in f for f in findings))
+        self.assertTrue(any("REG-22: referencia SVG sin destino: #missing" in f for f in findings))
+
+        xml_ok_url = "<?xml version='1.0'?><root><script>const u = 'https://a.es';</script></root>"
+        self.assertEqual(self._write_and_validate("tema_ok.xml", xml_ok_url), [])
+
+        xml_bad = "\n<?xml version='1.0'?><root/>"
+        with self.assertRaises(Exception):
+            self._write_and_validate("tema_bad.xml", xml_bad)
+
+    def test_xml_comentario_linea_en_script(self):
+        xml = "<?xml version='1.0'?><root><script>var x = 1; // comentario</script></root>"
+        findings = self._write_and_validate("tema.xml", xml)
+        self.assertTrue(any("GOV-04/REG-09" in f for f in findings))
+
+    def test_jsdelivr_sin_sha(self):
+        html = '<script src="https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets@main/initP52.js"></script>'
+        findings = self._write_and_validate("cdn.html", html)
+        self.assertTrue(any("GOV-04: URL jsDelivr" in f for f in findings))
+
+    def test_imagenes_invalidas_y_sin_alt(self):
+        html = '<img src="null"><img src="ok.png">'
+        findings = self._write_and_validate("img.html", html)
+        self.assertTrue(any("<img> sin src válido" in f for f in findings))
+        self.assertTrue(any("<img> sin atributo alt" in f for f in findings))
+
+    def test_ancla_rota(self):
+        html = '<a href="#no-existe">Ir</a>'
+        findings = self._write_and_validate("anchor.html", html)
+        self.assertTrue(any("ancla interna sin destino: #no-existe" in f for f in findings))
+
+    def test_json_ld_invalido(self):
+        html = '<script type="application/ld+json">{bad json}</script>'
+        findings = self._write_and_validate("ld.html", html)
+        self.assertTrue(any("COD-07: JSON-LD inválido" in f for f in findings))
+
+    def test_notas_internas_en_texto_visible(self):
+        html = '<p>Revisar [[dato]] y TODO antes de publicar.</p><!-- TODO ignorado -->'
+        findings = self._write_and_validate("notes.html", html)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("CNT-01: posible nota interna", findings[0])
+
+    def test_enlaces_noopener_y_utm(self):
+        html = '<a href="https://ejemplo.org/?utm_source=x" target="_blank">Link</a>'
+        findings = self._write_and_validate("links.html", html)
+        self.assertTrue(any('rel="noopener"' in f for f in findings))
+        self.assertTrue(any("parámetro promocional" in f for f in findings))
+
+    def test_embargo_con_doble_guion(self):
+        html = '<!-- DESCOMENTAR AL PUBLICAR -- borrador -->'
+        findings = self._write_and_validate("embargo.html", html)
+        self.assertTrue(any("GOV-04: bloque de embargo" in f for f in findings))
+
+    def test_jsdelivr_nauscopio_sha(self):
+        bad = '<script src="https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets@v7.9/initP52.js"></script>'
+        findings_bad = self._write_and_validate("bad_sha.html", bad)
+        self.assertTrue(any("sin SHA de 40 caracteres" in f for f in findings_bad))
+
+        good = '<script src="https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets@7d611570804ee642d224c0c94165f713514d527f/initP52.js"></script>'
+        findings_good = self._write_and_validate("good_sha.html", good)
+        self.assertFalse(any("GOV-04" in f for f in findings_good))
+
+    def test_ids_html_duplicados_y_aria_sin_destino(self):
+        html = '<div id="sec">A</div><div id="sec" aria-controls="falta">B</div>'
+        findings = self._write_and_validate("dup_aria.html", html)
+        self.assertTrue(any("COD-03: ID HTML duplicado: sec" in f for f in findings))
+        self.assertTrue(any("COD-03: referencia ARIA sin destino: #falta" in f for f in findings))
+
+    def test_balance_html_y_autocierre_invalido(self):
+        html_unclosed = "<div><p>Texto</div>"
+        findings = self._write_and_validate("unclosed.html", html_unclosed)
+        self.assertTrue(any("cierre </div> fuera de orden" in f for f in findings))
+
+        html_selfclose = "<div/>"
+        findings_sc = self._write_and_validate("sc.html", html_selfclose)
+        self.assertTrue(any("autocierre HTML no admitido <div/>" in f for f in findings_sc))
+
+    def test_css_delimiters_y_style_desbalanceado(self):
+        self.assertIsNone(css_delimiters(".a { content: '{'; /* ( */ color: red; }"))
+        self.assertIsNotNone(css_delimiters(".a { color: red;"))
+        html = "<style>.a { color: red;</style><p>Hola</p>"
+        findings = self._write_and_validate("css.html", html)
+        self.assertTrue(any("CSS desbalanceado" in f for f in findings))
+
+    def test_rutas_privadas_gov10_y_placeholders_permitidos(self):
+        bad = r"<p>Ver C:\Users\demo-user\docs\a.html y file:///D:/proyecto/x.html</p>"
+        findings = self._write_and_validate("priv.html", bad)
+        self.assertTrue(any("GOV-10: posible ruta local privada" in f for f in findings))
+
+        safe = r"<p>Ejemplo: C:\Users\&lt;usuario&gt;\proyecto o /home/usuario/repo</p>"
+        self.assertEqual(self._write_and_validate("safe.html", safe), [])
+
+    def test_check_js_valido_e_invalido(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_path = Path(tmp) / "ok.html"
+            ok_path.write_text("<script>const x = 1 + 2;</script>", encoding="utf-8")
+            self.assertEqual(validate(ok_path, check_js=True), [])
+
+            bad_path = Path(tmp) / "bad.html"
+            bad_path.write_text("<script>const x = (;</script>", encoding="utf-8")
+            findings = validate(bad_path, check_js=True)
+            self.assertTrue(any("error de sintaxis JS" in f for f in findings))
+
+    def test_compare_pair_ok_y_desfase(self):
+        es = (
+            '<div id="p52-report" lang="es">'
+            '<script type="application/ld+json">{"@type":"TechArticle","inLanguage":"es"}</script>'
+            '<h1 id="t1">Título</h1><img src="a.png" alt="a"><svg><rect id="r1"/></svg></div>'
+        )
+        en_ok = (
+            '<div id="p52-report" lang="en">'
+            '<script type="application/ld+json">{"@type":"TechArticle","inLanguage":"en"}</script>'
+            '<h1 id="t1">Title</h1><img src="a.png" alt="a"><svg><rect id="r1"/></svg></div>'
+        )
+        en_bad = (
+            '<div id="p52-report" lang="es">'
+            '<script type="application/ld+json">{"@type":"TechArticle","inLanguage":"en"}</script>'
+            '<h1 id="t2">Title</h1><img src="b.png" alt="b"></div>'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p_es = Path(tmp) / "es.html"
+            p_en_ok = Path(tmp) / "en_ok.html"
+            p_en_bad = Path(tmp) / "en_bad.html"
+            p_es.write_text(es, encoding="utf-8")
+            p_en_ok.write_text(en_ok, encoding="utf-8")
+            p_en_bad.write_text(en_bad, encoding="utf-8")
+
+            fa, fb, fp = compare_pair(p_es, p_en_ok)
+            self.assertEqual((fa, fb, fp), ([], [], []))
+            self.assertEqual(main([str(p_es), "--pair", str(p_en_ok)]), 0)
+
+            _, _, fp_bad = compare_pair(p_es, p_en_bad)
+            self.assertTrue(any("IDs solo en" in f for f in fp_bad))
+            self.assertTrue(any("distinto número de SVG" in f for f in fp_bad))
+            self.assertTrue(any("fuentes src" in f for f in fp_bad))
+            self.assertEqual(main([str(p_es), "--pair", str(p_en_bad)]), 1)
+
+    def test_pair_version_y_graph_y_locale(self):
+        def doc(lang, ver):
+            return (
+                f'<div id="p52-report" lang="{lang}"><h1>Informe</h1>'
+                f'<script type="application/ld+json">{{"@graph":[{{"@type":"TechArticle",'
+                f'"inLanguage":"{lang[:2]}","version":"{ver}"}}]}}</script></div>'
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p_es = Path(tmp) / "es.html"
+            p_en = Path(tmp) / "en.html"
+            p_es.write_text(doc("es", "V.23.7"), encoding="utf-8")
+            p_en.write_text(doc("en-GB", "V.23.6"), encoding="utf-8")
+            self.assertEqual(main([str(p_es), "--pair", str(p_en)]), 1)
+
+            p_en.write_text(doc("en-GB", "V.23.7"), encoding="utf-8")
+            self.assertEqual(main([str(p_es), "--pair", str(p_en)]), 0)
+
+    def test_idioma_incoherente_en_archivo_individual(self):
+        html = '<html lang="en"><div id="p52-report" lang="es"><h1>Hola</h1></div></html>'
+        findings = self._write_and_validate("lang.html", html)
+        self.assertTrue(any("COD-07: idioma incoherente" in f for f in findings))
+
+    def test_compare_base_perdidas_y_adiciones(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "base.html"
+            cur = Path(tmp) / "cur.html"
+            base.write_text(
+                '<div id="p52-report" lang="es"><h1 id="a">A</h1><style>h1{color:red}</style><script>void 0</script></div>',
+                encoding="utf-8",
+            )
+            cur.write_text('<div id="p52-report" lang="es"><h1 id="b">B</h1></div>', encoding="utf-8")
+            findings = compare_base(cur, base)
+            self.assertTrue(any("IDs ausentes" in f for f in findings))
+            self.assertTrue(any("JavaScript" in f for f in findings))
+            self.assertTrue(any("style" in f for f in findings))
+            self.assertEqual(main([str(cur), "--base", str(base)]), 1)
+
+            cur.write_text(base.read_text(encoding="utf-8").replace("</div>", '<p id="b">B</p></div>'), encoding="utf-8")
+            self.assertEqual(main([str(cur), "--base", str(base)]), 0)
+
+    def test_module_y_no_ejecucion_js_y_salidas_sin_acceso(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = Path(tmp) / "must-not-exist"
+            page = Path(tmp) / "mod.html"
+            page.write_text(
+                '<script type="application/json">{"list":[]}</script>'
+                '<script type="module">export default 7</script>'
+                '<script>require("fs").writeFileSync(process.env.NAUSCOPIO_TEST_MARKER,"x")</script>',
+                encoding="utf-8",
+            )
+            with patch.dict("os.environ", {"NAUSCOPIO_TEST_MARKER": str(marker)}):
+                self.assertEqual(main([str(page), "--check-js"]), 0)
+            self.assertFalse(marker.exists())
+
+            page.write_text('<script type="module">with ({}) {}</script>', encoding="utf-8")
+            self.assertEqual(main([str(page), "--check-js"]), 1)
+
+            page.write_text("<script>const a = 1;</script>", encoding="utf-8")
+            with patch.object(vl.shutil, "which", return_value=None):
+                self.assertEqual(main([str(page), "--check-js"]), 2)
+            with patch.object(vl.subprocess, "run", side_effect=subprocess.TimeoutExpired("node", 15)):
+                self.assertEqual(main([str(page), "--check-js"]), 2)
+            self.assertEqual(main([str(page), "--base", str(Path(tmp) / "missing.html")]), 2)
+
+    def test_rutas_privadas_omitidas_y_jsonld_estricto_y_script_src(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "priv.html"
+            page.write_text(r"<!-- C:\Users\perfil-secreto\docs\a.html -->", encoding="utf-8")
+            buf = StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                code = main([str(page)])
+            self.assertEqual(code, 1)
+            self.assertIn("GOV-10", buf.getvalue())
+            self.assertNotIn("perfil-secreto", buf.getvalue())
+
+            for bad_ld in ["  ", '{"v": NaN}', '{"v": Infinity}']:
+                html = f'<script type="application/ld+json; charset=utf-8">{bad_ld}</script>'
+                self.assertTrue(any("COD-07" in f for f in self._write_and_validate("ld.html", html)))
+
+            self.assertTrue(any("src de <script> vacío" in f for f in self._write_and_validate("s.html", '<script src=""></script>')))
+            self.assertTrue(
+                any("GOV-04" in f for f in self._write_and_validate("j.html", '<script src="https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets/x.js"></script>'))
+            )
+
+    def test_base_vacia_y_type_no_hashable_y_par_ausente(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ok = Path(tmp) / "ok.html"
+            empty = Path(tmp) / "empty.html"
+            bad = Path(tmp) / "bad.html"
+            ok.write_text('<div id="p52-report" lang="es"><h1 id="a">A</h1></div>', encoding="utf-8")
+            empty.write_text("", encoding="utf-8")
+            bad.write_text('<img src="null">', encoding="utf-8")
+
+            # Base vacía debe fallar con código 1, nunca 0
+            self.assertEqual(main([str(ok), "--base", str(empty)]), 1)
+            # @type no hashable en JSON-LD debe dar COD-07 (sin TypeError)
+            self.assertTrue(
+                any(
+                    "COD-07" in f
+                    for f in self._write_and_validate("obj_type.html", '<script type="application/ld+json">{"@type":[{}]}</script>')
+                )
+            )
+            # Si falta --pair, los defectos del archivo presente se siguen reportando (salida 1)
+            self.assertEqual(main([str(bad), "--pair", str(Path(tmp) / "missing.html")]), 1)
+
+            # Con --check-js y --pair ausente, no repite el análisis JS del archivo presente
+            js_ok = Path(tmp) / "js_ok.html"
+            js_ok.write_text("<script>const n = 1;</script>", encoding="utf-8")
+            buf = StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                code = main([str(js_ok), "--pair", str(Path(tmp) / "missing.html"), "--check-js"])
+            self.assertEqual(code, 2)
+            self.assertEqual(buf.getvalue().count("js_ok.html: Bloques de JS embebido: 1"), 1)
+
+            # Error UTF-8 en --pair se atribuye al archivo --pair, no al principal
+            bad_utf8 = Path(tmp) / "bad_utf8.html"
+            bad_utf8.write_bytes(b"\xff\xfe<h1>bad</h1>")
+            buf2 = StringIO()
+            with redirect_stdout(buf2), redirect_stderr(buf2):
+                code2 = main([str(ok), "--pair", str(bad_utf8)])
+            self.assertEqual(code2, 1)
+            self.assertIn("bad_utf8.html:", buf2.getvalue())
+            self.assertNotIn("ok.html: 'utf-8'", buf2.getvalue())
+
+    def test_p2_base_mismo_archivo_idioma_xml_entidad_js_clasico_y_utm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            es = Path(tmp) / "es.html"
+            nolang = Path(tmp) / "nolang.html"
+            bad_xml = Path(tmp) / "mal.xml"
+            img = Path(tmp) / "img.html"
+            cdn = Path(tmp) / "cdn.html"
+            ret = Path(tmp) / "ret.html"
+            utm = Path(tmp) / "utm.html"
+
+            es.write_text('<html lang="es"><p id="x">a</p><script>void 0</script></html>', encoding="utf-8")
+            nolang.write_text('<p id="x">a</p><script>void 0</script>', encoding="utf-8")
+            bad_xml.write_text('<?xml version="1.0" encoding="NAUSCOPIO-X"?><x/>', encoding="utf-8")
+            img.write_text("<img>", encoding="utf-8")
+            cdn.write_text('<script src="https://cdn&#46;jsdelivr.net/gh/nauscopio/nauscopio-assets/demo.js"></script>', encoding="utf-8")
+            ret.write_text("<script>return 1;</script>", encoding="utf-8")
+            utm.write_text('<a href="https://example.invalid/?utm_source=test&amp;token=SECRETO">demo</a>', encoding="utf-8")
+
+            self.assertEqual(main([str(es), "--base", str(es)]), 1)
+            self.assertEqual(main([str(nolang), "--base", str(es)]), 1)
+            buf_xml = StringIO()
+            with redirect_stdout(buf_xml), redirect_stderr(buf_xml):
+                self.assertEqual(main([str(bad_xml), str(img)]), 1)
+            self.assertIn("sin atributo alt", buf_xml.getvalue())
+            self.assertEqual(main([str(cdn)]), 1)
+            self.assertEqual(main([str(ret), "--check-js"]), 1)
+            buf_utm = StringIO()
+            with redirect_stdout(buf_utm), redirect_stderr(buf_utm):
+                self.assertEqual(main([str(utm)]), 1)
+            self.assertIn("utm_source", buf_utm.getvalue())
+            self.assertNotIn("SECRETO", buf_utm.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

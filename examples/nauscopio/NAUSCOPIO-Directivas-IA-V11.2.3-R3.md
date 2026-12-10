@@ -178,9 +178,9 @@ La secuencia `válido → accesible → rastreable → indexable → indexado �
 
 ## `CNT-02` Rigor epistémico, taxonomía y verificación independiente de fuentes
 **Requisitos `[OBLIGATORIO]`:**
-- **Verificación independiente de fuentes y datos:** comprobar independientemente la exactitud de los datos y la fiabilidad de sus fuentes primarias (manuales oficiales, revistas técnicas con fecha/condiciones, historiografía académica o bases estadísticas).
+- **Verificación independiente de fuentes y datos:** comprobar independientemente la exactitud de los datos y la fiabilidad de sus fuentes primarias (manuales oficiales, revistas técnicas con fecha/condiciones, historiografía académica o bases estadísticas). Comprobar la **independencia de fuentes** (varias publicaciones citando el mismo estudio original cuentan como una sola fuente) y la **precisión de cita** (*citation precision*: la fuente debe respaldar exactamente la afirmación concreta, no solo el tema general).
 - **No mezclar niveles de certeza:** nunca redactar `OBSERVADO`, `CALCULADO` o `SIMULADO` como si fuera `MEDIDO` o `MEDIDO-EXT`. Registrar siempre fuente, fecha, condiciones, unidades e incertidumbre (`MEDIDO-EXT ≠ validación independiente`; `fabricante ≠ prueba`).
-- **Límites explícitos de interpretación:** toda monografía técnica debe incluir una sección clara de qué **NO** se puede concluir con los datos actuales (especialmente cuando faltan medidas reales de `Zout`, `P@1% THD`, carga reactiva o datos primarios `ND`).
+- **Límites explícitos de interpretación y umbral de cambio:** toda monografía técnica debe incluir una sección clara de qué **NO** se puede concluir con los datos actuales (especialmente cuando faltan medidas reales de `Zout`, `P@1% THD`, carga reactiva o datos primarios `ND`) y, cuando formule una recomendación o veredicto, indicar el **umbral de cambio** (*switching value*: qué dato o condición tendría que cambiar para revertir la conclusión).
 
 **Taxonomía epistémica unificada `[CONVENCIÓN]`:**
 `CONFIRMADO` (hecho respaldado por evidencia suficiente y verificable; una declaración oficial confirma que se publicó, no necesariamente la prestación declarada) · `OBSERVADO` (inspección directa) · `MEDIDO` (medición propia documentada) · `MEDIDO-EXT` (medición de tercero con instrumento/método/condiciones) · `REPORTADO-EXT` (declaración de fabricante o tercero sin verificación experimental o sin desglose completo) · `CALCULADO` (fórmula/entradas/unidades) · `SIMULADO` (modelo numérico/acústico con parámetros) · `PROBABLE` (inferencia consistente) · `HIPÓTESIS` (conjetura verificable) · `DEBATE` (posturas técnicas en conflicto) · `ND` (datos insuficientes).
@@ -210,7 +210,7 @@ Para mantener la legibilidad en informes largos (10.000–23.000+ palabras), ver
 6. **Barra contextual automática:** `.p52-meta-bar` (`Portada › Índice › Informe` + tiempo estimado de lectura) con `<h1>` conciso y conteo coherente.
 
 ## `CNT-05` Paridad multilingüe semántica y calidad lingüística (`es` / `en` / `ca` / `de`)
-El procedimiento operativo completo de traducción, localización de enlaces, glosarios y validación por fases se rige por `nauscopio-translation.md` (`TRA-01`–`TRA-07`). Cuando exista versión espejo de un informe o página de índice:
+El procedimiento operativo completo de traducción, localización de enlaces, glosarios y validación por fases se rige por `nauscopio-translation.md` (`TRA-01`–`TRA-06`). Cuando exista versión espejo de un informe o página de índice:
 - **Exactitud y equivalencia semántica `[OBLIGATORIO]`:** las cifras técnicas, tablas, diagramas SVG, etiquetas de evidencia y conclusiones deben coincidir al 100 % entre idiomas. Comprueba la **equivalencia semántica y conceptual** (no necesariamente traducción literal palabra por palabra) y verifica que `#p52-lang-toggle` y enlaces de idioma son recíprocos y activos (`GOV-03`, `COD-07`).
 - **Convenciones tipográficas y copy `[CONVENCIÓN]`:**
   - **Inglés (`en`):** punto decimal (`.`, p. ej. `0.01%`), comillas inglesas, `×` para multiplicación (`2×40 W`) y etiquetas i18n en inglés.

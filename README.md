@@ -23,9 +23,10 @@ nauscopio-antigravity-config/
 │       │   └── hooks/stop-check.mjs       # Ejecuta unittest y node --check al detectar cambios en tools/ o assets/
 │       ├── AGENTS.md                                  # Reglas de proyecto ligeras (28 líneas)
 │       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
-│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Versión compacta para Custom Instructions o Gems
+│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Guía compacta de referencia (~8.300 caracteres, para Proyectos/Gems como archivo adjunto)
 │       └── tools/
-│           └── validate_local.py                      # Puerta determinista en Python stdlib (HTML/CSS/SVG/ARIA/GOV-10, --check-js, --pair, --base)
+│           ├── validate_local.py                      # Puerta determinista en Python stdlib (HTML/CSS/SVG/ARIA/GOV-10, --check-js, --pair, --base)
+│           └── test_validate_local.py                 # Batería unitaria autónoma del validador (sin red)
 ├── .gitignore
 └── README.md
 ```
@@ -42,6 +43,21 @@ Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Downl
 | `global/skills/chatgpt-second-opinion/` | `%USERPROFILE%\.gemini\config\skills\chatgpt-second-opinion\` | `~/.gemini/config/skills/chatgpt-second-opinion/` |
 | `global/skills/swarm-protocol/` | `%USERPROFILE%\.gemini\config\skills\swarm-protocol\` | `~/.gemini/config/skills/swarm-protocol/` |
 | `examples/nauscopio/` | Referencia para la raíz de tu propio proyecto (`AGENTS.md`, `.agents/hooks*` y `tools/`) | Referencia para la raíz de tu propio proyecto |
+
+## Verificación rápida tras descargar
+
+Requisitos: Python 3.10+ (Node.js solo para `--check-js` y hooks).
+
+```bash
+# Desde la raíz del repositorio: validar el SVG incluido (salida 0)
+python -B examples/nauscopio/tools/validate_local.py global/plugins/base-workflow/assets/logo.svg
+
+# Desde examples/nauscopio/: ejecutar la batería unitaria autónoma del validador
+cd examples/nauscopio
+python -B -m unittest tools/test_validate_local.py -v
+```
+
+Códigos de salida de `validate_local.py`: `0` = limpio, `1` = hallazgos en `stderr` con código de regla, `2` = archivo o dependencia no disponible (`SIN ACCESO`).
 
 ## Seguridad
 
