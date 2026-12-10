@@ -23,7 +23,9 @@ nauscopio-antigravity-config/
 │       │   └── hooks/stop-check.mjs       # Ejecuta unittest y node --check al detectar cambios en tools/ o assets/
 │       ├── AGENTS.md                                  # Reglas de proyecto ligeras (28 líneas)
 │       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
-│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Guía compacta de referencia (~8.300 caracteres, para Proyectos/Gems como archivo adjunto)
+│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Guía compacta de referencia para Proyectos de ChatGPT
+│       ├── NAUSCOPIO-Gemini-Global-R1.txt             # Preferencias personales generales para Gemini web (Ajustes → Instrucciones)
+│       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt # Instrucciones para Habilidad de Nauscopio en Gemini web (junto al -R3.md)
 │       └── tools/
 │           ├── validate_local.py                      # Puerta determinista en Python stdlib (HTML/CSS/SVG/ARIA/GOV-10, --check-js, --pair, --base)
 │           └── test_validate_local.py                 # Batería unitaria autónoma del validador (sin red)
