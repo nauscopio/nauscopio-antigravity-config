@@ -23,7 +23,8 @@ Report numbered findings only. Every finding must include:
 
 If no Severity 1–2 findings exist, output `PASS (0 Sev 1-2 findings)`.
 
-## Fix Loop (Hard Cap: 3 Rounds)
+## Fix Loop (Hard Cap: 3 Rounds — Only When Authorized)
+0. **Read-only by default:** Do not edit files unless the user explicitly authorized fixing findings on the target workspace/branch.
 1. Fix **Severity 1 and 2 only** (avoid churn on Severity 3 unless trivial and zero-risk).
 2. For each Sev 1–2 finding:
    - Write a **failing test first** that reproduces the issue.

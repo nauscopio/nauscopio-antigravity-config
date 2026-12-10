@@ -27,20 +27,46 @@ if (!root) {
   process.exit(0);
 }
 
-const resolvedRoot = path.resolve(root);
-const lessonsFile = path.resolve(resolvedRoot, "team", "lessons.md");
-if (!lessonsFile.startsWith(resolvedRoot + path.sep) || !fs.existsSync(lessonsFile)) {
-  process.stdout.write("{}");
-  process.exit(0);
+function isWithin(parentDir, childPath) {
+  const rel = path.relative(parentDir, childPath);
+  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
+let fd;
 try {
-  const stat = fs.statSync(lessonsFile);
+  const realRoot = fs.realpathSync(path.resolve(root));
+  const teamDir = path.join(realRoot, "team");
+  const teamLstat = fs.lstatSync(teamDir);
+  if (!teamLstat.isDirectory() || teamLstat.isSymbolicLink()) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
+  const realTeamDir = fs.realpathSync(teamDir);
+  if (!isWithin(realRoot, realTeamDir)) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
+
+  const lessonsFile = path.join(realTeamDir, "lessons.md");
+  const fileLstat = fs.lstatSync(lessonsFile);
+  if (!fileLstat.isFile() || fileLstat.isSymbolicLink() || fileLstat.size > 32768) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
+  const realLessons = fs.realpathSync(lessonsFile);
+  if (!isWithin(realTeamDir, realLessons)) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
+
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  fd = fs.openSync(lessonsFile, flags);
+  const stat = fs.fstatSync(fd);
   if (!stat.isFile() || stat.size > 32768) {
     process.stdout.write("{}");
     process.exit(0);
   }
-  const content = fs.readFileSync(lessonsFile, "utf8");
+  const content = fs.readFileSync(fd, "utf8");
   const active = content.split("## Retired")[0] ?? "";
   const lines = active
     .split(/\r?\n/)
@@ -61,4 +87,12 @@ try {
   );
 } catch {
   process.stdout.write("{}");
+} finally {
+  if (fd !== undefined) {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // ignore
+    }
+  }
 }

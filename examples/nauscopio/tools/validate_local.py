@@ -25,8 +25,8 @@ JS_MIME = re.compile(
     re.IGNORECASE,
 )
 FRAGMENT_URL = re.compile(r"""url\(\s*['"]?#([^\s'")]+)['"]?\s*\)""")
-JSDELIVR_UNPINNED = re.compile(r"cdn\.jsdelivr\.net/[^\s\"'<>]*@(?:main|latest)(?:[/?#\"'\s]|$)", re.IGNORECASE)
-JSDELIVR_NAUSCOPIO = re.compile(r"cdn\.jsdelivr\.net/gh/nauscopio/nauscopio-assets(?:@([^/?#\"'\s<>]*)|(/|$))", re.IGNORECASE)
+JSDELIVR_UNPINNED = re.compile(r"cdn\.jsdelivr\.net/[^\s\"'<>]*@(?:main|latest)(?:[/?#\"'\s<>]|$)", re.IGNORECASE)
+JSDELIVR_NAUSCOPIO = re.compile(r"cdn\.jsdelivr\.net/gh/nauscopio/nauscopio-assets(?:@([^/?#\"'\s<>]*)|([/?#\"'\s<>]|$))", re.IGNORECASE)
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
 AFFILIATE_OR_UTM = re.compile(r"(?:\?|&)(?:tag=|utm_)", re.IGNORECASE)
 DRAFT_TODO = re.compile(r"\bTODO\b")
@@ -61,6 +61,23 @@ def sanitize_findings(findings):
         else:
             cleaned.append(item)
     return cleaned
+
+
+def check_jsdelivr_url(url, findings, *, label=None):
+    parsed = urlsplit(url.strip())
+    if parsed.netloc.lower() != "cdn.jsdelivr.net":
+        return
+    path = parsed.path
+    suffix = f" ({label})" if label else ""
+    if re.search(r"@(?:main|latest)(?:/|$)", path, re.IGNORECASE):
+        findings.append(f"GOV-04: URL jsDelivr sin SHA completo{suffix}")
+    m = re.match(r"^/gh/nauscopio/nauscopio-assets(?:@([^/]*)|(?=/|$))", path, re.IGNORECASE)
+    if m:
+        ref = m.group(1)
+        if ref is None or ref == "":
+            findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres (falta @sha){suffix}")
+        elif ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
+            findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres{suffix}")
 
 
 def check_jsdelivr(text, findings):
@@ -264,14 +281,9 @@ class HtmlChecksParser(HTMLParser):
                 if attr_map.get(attr):
                     self.aria_targets.extend(attr_map[attr].split())
 
-        if tag in ("script", "link", "img"):
-            attr_url = attr_map.get("href" if tag == "link" else "src", "").strip()
-            if "cdn.jsdelivr.net" in attr_url.lower():
-                url_findings = []
-                check_jsdelivr(attr_url, url_findings)
-                for item in url_findings:
-                    if item not in self.checks.findings:
-                        self.checks.findings.append(item)
+        for attr_name, attr_val in attr_map.items():
+            if "cdn.jsdelivr.net" in attr_val.lower():
+                check_jsdelivr_url(attr_val, self.checks.findings, label=f"<{tag} {attr_name}> L{line}")
 
         if tag == "img":
             src = attr_map.get("src", "").strip()
@@ -335,6 +347,10 @@ class HtmlChecksParser(HTMLParser):
                         obj = json.loads(raw, parse_constant=_reject_json_constant)
                         self.json_ld_objects.append(obj)
                         _collect_article_meta(obj, self.json_ld_languages, self.versions, self.checks.findings)
+                    except RecursionError:
+                        self.checks.findings.append(
+                            f"SIN ACCESO: JSON-LD supera el límite de anidación de Python (L{self.script_line})"
+                        )
                     except ValueError as err:
                         self.checks.findings.append(f"COD-07: JSON-LD inválido ({err})")
                 self.in_json_ld = False
@@ -355,6 +371,8 @@ class HtmlChecksParser(HTMLParser):
         self._pop_tag(tag, line)
 
     def handle_data(self, data):
+        if "cdn.jsdelivr.net" in data.lower():
+            check_jsdelivr(data, self.checks.findings)
         if self.in_json_ld:
             self.json_ld_chunks.append(data)
             return
@@ -435,7 +453,6 @@ def inspect_html(path, *, check_js=False, notes=None):
     text = path.read_text(encoding="utf-8-sig")
     if not text.strip():
         checks.findings.append("COD-03: HTML vacío")
-    check_jsdelivr(text, checks.findings)
     check_private_paths(text, checks.findings)
     parser = HtmlChecksParser(checks)
     parser.feed(text)
@@ -546,8 +563,6 @@ def validate(path, *, check_js=False, notes=None):
         text = data.decode("utf-8-sig", errors="replace")
         if suffix == ".xml" and not re.match(rb"<\?xml\s", data):
             checks.findings.append("REG-09: la declaración XML debe abrir la primera línea")
-        if suffix == ".xml":
-            check_jsdelivr(text, checks.findings)
         check_private_paths(text, checks.findings)
         root = ElementTree.fromstring(data)
         if suffix == ".svg" and root.tag not in ("svg", SVG_NS + "svg"):
@@ -562,6 +577,14 @@ def inspect_xml(element, checks, in_svg=False, is_xml=False):
     tag = element.tag.rsplit("}", 1)[-1]
     in_svg = in_svg or tag == "svg"
     checks.inspect(tag, element.attrib, in_svg)
+    if is_xml:
+        for attr_name, attr_val in element.attrib.items():
+            if "cdn.jsdelivr.net" in attr_val.lower():
+                check_jsdelivr_url(attr_val, checks.findings, label=f"<{tag} {attr_name}>")
+        if element.text and "cdn.jsdelivr.net" in element.text.lower():
+            check_jsdelivr(element.text, checks.findings)
+        if element.tail and "cdn.jsdelivr.net" in element.tail.lower():
+            check_jsdelivr(element.tail, checks.findings)
     if is_xml and tag == "script" and element.text:
         cleaned = URL_SCHEME.sub("", element.text)
         if XML_LINE_COMMENT.search(cleaned):

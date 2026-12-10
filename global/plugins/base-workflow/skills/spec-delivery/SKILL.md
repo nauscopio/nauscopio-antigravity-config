@@ -40,7 +40,7 @@ Follow these phases in order. Do not skip verification or start unapproved imple
 ## Phase 5: Docs & Draft PR
 1. Only after review passes, update `README`, `CHANGELOG` (3-line entry), and UI strings last on the final diff—written in clear, plain high-school (*bachillerato*) prose without jargon or fluff.
 2. Run the full test suite and linter one final time.
-3. Commit cleanly, push the feature branch, and open a **draft PR** containing:
+3. Commit cleanly locally. Ask for explicit user confirmation specifying the target branch and remote before running `git push` or opening a **draft PR** containing:
    - Summary linked to `SPEC.md`
    - Raw passing test summary
    - 3-line changelog entry

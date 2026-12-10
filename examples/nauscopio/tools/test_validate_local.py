@@ -332,6 +332,34 @@ class ValidateLocalTests(unittest.TestCase):
             self.assertIn("utm_source", buf_utm.getvalue())
             self.assertNotIn("SECRETO", buf_utm.getvalue())
 
+    def test_jsdelivr_consulta_fragmento_entidades_y_jsonld_profundo(self):
+        base_url = "https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets"
+        valid = "@" + "a" * 40
+        cases = [
+            ("q.html", f'<script src="{base_url}?ver=1"></script>', 1),
+            ("h.html", f'<script src="{base_url}#x"></script>', 1),
+            ("ok.html", f'<script src="{base_url}{valid}&#47;x.js"></script>', 0),
+            ("two.html", f'<script src="{base_url}&#47;x.js"></script>' * 2, 2),
+            ("x.xml", f'<?xml version="1.0" encoding="UTF-8"?><root><script src="{base_url}&#47;x.js"></script></root>', 1),
+        ]
+        for name, content, expected_gov04 in cases:
+            findings = self._write_and_validate(name, content)
+            self.assertEqual(sum(1 for f in findings if "GOV-04" in f), expected_gov04, name)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            deep = Path(tmp) / "deep.html"
+            img = Path(tmp) / "img.html"
+            deep.write_text(f'<script type="application/ld+json">{"[" * 1500}1{"]" * 1500}</script>', encoding="utf-8")
+            img.write_text("<img>", encoding="utf-8")
+            buf_solo = StringIO()
+            with redirect_stdout(buf_solo), redirect_stderr(buf_solo):
+                self.assertEqual(main([str(deep)]), 2)
+            buf_batch = StringIO()
+            with redirect_stdout(buf_batch), redirect_stderr(buf_batch):
+                self.assertEqual(main([str(deep), str(img)]), 1)
+            self.assertIn("sin atributo alt", buf_batch.getvalue())
+            self.assertNotIn("RecursionError", buf_batch.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

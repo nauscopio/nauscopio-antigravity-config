@@ -46,7 +46,7 @@ Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Downl
 
 ## Verificación rápida tras descargar
 
-Requisitos: Python 3.10+ (Node.js solo para `--check-js` y hooks).
+Requisitos: Python 3.10+ para validación ordinaria de HTML/XML/SVG, y **Node.js** para `--check-js`, los hooks y la batería completa de pruebas unitarias (`test_validate_local.py`).
 
 ```bash
 # Desde la raíz del repositorio: validar el SVG incluido (salida 0)

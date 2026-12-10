@@ -11,7 +11,7 @@ Spec-driven engineering workflow optimized for Antigravity: concise global opera
 - **`hooks.json` + scripts**:
   - `scripts/safety-gate.mjs` (`PreToolUse`): blocks catastrophic pushes/deletes and asks confirmation for destructive commands or secrets.
   - `scripts/inject-lessons.mjs` (`SessionStart`): disabled by default (opt-in only via `NAUSCOPIO_TRUSTED_LESSONS=1`); never elevates repository text to system instructions.
-  - `scripts/log-failures.mjs` (`PostToolUse`): logs only `{ at, tool, category }` to `team/failures.jsonl` (never literal command arguments or error payloads; excluded in `.gitignore`).
+  - `scripts/log-failures.mjs` (`PostToolUse`): disabled by default (opt-in only via `NAUSCOPIO_LOG_FAILURES=1`); rejects symlinks/outside-root paths and logs only `{ at, tool, category }` to `team/failures.jsonl` (never literal command arguments or error payloads; excluded in `.gitignore`).
 
 ## Toggling the Safety Hook
 Set `"enabled": false` under `autonomy-safety-gate` in `hooks.json` if you want to disable command gating while keeping rules and skills active.

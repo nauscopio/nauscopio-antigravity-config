@@ -1,6 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
+// Opt-in only: never write into a repository tree unless explicitly enabled.
+if (process.env.NAUSCOPIO_LOG_FAILURES !== "1") {
+  process.stdout.write("{}");
+  process.exit(0);
+}
+
 const raw = fs.readFileSync(0, "utf8").trim();
 if (!raw) {
   process.stdout.write("{}");
@@ -22,11 +28,9 @@ if (!err || !root) {
   process.exit(0);
 }
 
-const resolvedRoot = path.resolve(root);
-const teamDir = path.resolve(resolvedRoot, "team");
-if (!teamDir.startsWith(resolvedRoot + path.sep) || !fs.existsSync(teamDir)) {
-  process.stdout.write("{}");
-  process.exit(0);
+function isWithin(parentDir, childPath) {
+  const rel = path.relative(parentDir, childPath);
+  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
 function classifyError(message) {
@@ -38,19 +42,67 @@ function classifyError(message) {
   return "tool_error";
 }
 
+let fd;
 try {
+  const realRoot = fs.realpathSync(path.resolve(root));
+  const teamDir = path.join(realRoot, "team");
+  const teamLstat = fs.lstatSync(teamDir);
+  if (!teamLstat.isDirectory() || teamLstat.isSymbolicLink()) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
+  const realTeamDir = fs.realpathSync(teamDir);
+  if (!isWithin(realRoot, realTeamDir)) {
+    process.stdout.write("{}");
+    process.exit(0);
+  }
+
+  const outPath = path.join(realTeamDir, "failures.jsonl");
+  try {
+    const outLstat = fs.lstatSync(outPath);
+    if (!outLstat.isFile() || outLstat.isSymbolicLink()) {
+      process.stdout.write("{}");
+      process.exit(0);
+    }
+    const realOut = fs.realpathSync(outPath);
+    if (!isWithin(realTeamDir, realOut)) {
+      process.stdout.write("{}");
+      process.exit(0);
+    }
+  } catch (statErr) {
+    if (statErr?.code !== "ENOENT") {
+      process.stdout.write("{}");
+      process.exit(0);
+    }
+  }
+
   // Never store literal CommandLine arguments or raw error payloads (privacy / GOV-10).
   const row = {
     at: new Date().toISOString(),
     tool: String(event?.toolCall?.name ?? "run_command").slice(0, 64),
     category: classifyError(err),
   };
-  const outPath = path.resolve(teamDir, "failures.jsonl");
-  if (outPath.startsWith(teamDir + path.sep)) {
-    fs.appendFileSync(outPath, JSON.stringify(row) + "\n", "utf8");
+
+  const flags =
+    fs.constants.O_WRONLY |
+    fs.constants.O_APPEND |
+    fs.constants.O_CREAT |
+    (fs.constants.O_NOFOLLOW ?? 0);
+  fd = fs.openSync(outPath, flags, 0o600);
+  const fdStat = fs.fstatSync(fd);
+  if (fdStat.isFile()) {
+    fs.writeSync(fd, JSON.stringify(row) + "\n", undefined, "utf8");
   }
 } catch {
   // Never block tool execution on logging errors
+} finally {
+  if (fd !== undefined) {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 process.stdout.write("{}");

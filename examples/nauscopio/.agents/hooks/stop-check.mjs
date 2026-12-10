@@ -36,6 +36,7 @@ if (git.error || git.status !== 0) {
   process.stdout.write(
     JSON.stringify({
       decision: "stop",
+      status: "incomplete",
       note: `git status unavailable (status=${git.status ?? "err"})`,
     })
   );
@@ -43,28 +44,34 @@ if (git.error || git.status !== 0) {
 }
 
 const tokens = (git.stdout ?? "").split("\0");
-const changedFiles = [];
+const affectedPaths = [];
+const existingDestinations = [];
 for (let i = 0; i < tokens.length; i += 1) {
   const entry = tokens[i];
   if (!entry || entry.length < 4) continue;
   const x = entry[0];
   const y = entry[1];
-  const filePath = entry.slice(3).replace(/\\/g, "/");
-  if (filePath) changedFiles.push(filePath);
+  const destPath = entry.slice(3).replace(/\\/g, "/");
+  if (destPath) {
+    affectedPaths.push(destPath);
+    existingDestinations.push(destPath);
+  }
   if (x === "R" || x === "C" || y === "R" || y === "C") {
+    const origPath = (tokens[i + 1] ?? "").replace(/\\/g, "/");
+    if (origPath) affectedPaths.push(origPath);
     i += 1; // Consume original path emitted after NUL for renames/copies
   }
 }
 
-if (changedFiles.length === 0) {
+if (affectedPaths.length === 0) {
   process.stdout.write(JSON.stringify({ decision: "stop" }));
   process.exit(0);
 }
 
-const touchedTools = changedFiles.some(
+const touchedTools = affectedPaths.some(
   (f) => f.startsWith("tools/") && f.endsWith(".py")
 );
-const touchedJs = changedFiles.filter(
+const touchedJs = [...new Set(existingDestinations)].filter(
   (f) =>
     f.startsWith("assets/") &&
     f.endsWith(".js") &&
