@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
@@ -20,9 +19,14 @@ VOID_TAGS = frozenset({
     "area", "base", "br", "col", "embed", "hr", "img",
     "input", "link", "meta", "param", "source", "track", "wbr",
 })
+ARTICLE_TYPES = frozenset({"TechArticle", "Article", "BlogPosting", "CollectionPage", "WebPage"})
+JS_MIME = re.compile(
+    r"^(?:(?:text|application)/(?:x-)?(?:javascript|ecmascript)|text/(?:javascript1\.[0-5]|jscript|livescript))$",
+    re.IGNORECASE,
+)
 FRAGMENT_URL = re.compile(r"""url\(\s*['"]?#([^\s'")]+)['"]?\s*\)""")
 JSDELIVR_UNPINNED = re.compile(r"cdn\.jsdelivr\.net/[^\s\"'<>]*@(?:main|latest)(?:[/?#\"'\s]|$)", re.IGNORECASE)
-JSDELIVR_NAUSCOPIO = re.compile(r"cdn\.jsdelivr\.net/gh/nauscopio/nauscopio-assets@([^/?#\"'\s<>]+)", re.IGNORECASE)
+JSDELIVR_NAUSCOPIO = re.compile(r"cdn\.jsdelivr\.net/gh/nauscopio/nauscopio-assets(?:@([^/?#\"'\s<>]*)|(/|$))", re.IGNORECASE)
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
 AFFILIATE_OR_UTM = re.compile(r"(?:\?|&)(?:tag=|utm_)", re.IGNORECASE)
 DRAFT_TODO = re.compile(r"\bTODO\b")
@@ -40,22 +44,39 @@ PRIVATE_PATH = re.compile(
 )
 
 
+def _reject_json_constant(_value):
+    raise ValueError("Constante JSON no admitida (NaN/Infinity)")
+
+
+def sanitize_findings(findings):
+    """Evita volcar rutas locales privadas en los mensajes de diagnóstico."""
+    cleaned = []
+    for item in findings:
+        if item.startswith("GOV-10: posible ruta local privada"):
+            cleaned.append("GOV-10: posible ruta local privada (valor omitido)")
+        elif PRIVATE_PATH.search(item):
+            code = item.partition(":")[0]
+            prefix = code if re.fullmatch(r"[A-Z]+-\d+", code) else "GOV-10"
+            cleaned.append(f"{prefix}: dato con ruta privada omitido")
+        else:
+            cleaned.append(item)
+    return cleaned
+
+
 def check_jsdelivr(text, findings):
     for match in JSDELIVR_UNPINNED.finditer(text):
         findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
     for match in JSDELIVR_NAUSCOPIO.finditer(text):
         ref = match.group(1)
-        if ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
+        if ref is None or ref == "":
+            findings.append("GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres (falta @sha)")
+        elif ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
             findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres ({match.group(0).strip()})")
 
 
 def check_private_paths(text, findings):
-    seen = set()
-    for match in PRIVATE_PATH.finditer(text):
-        hit = match.group(0).strip()
-        if hit not in seen:
-            seen.add(hit)
-            findings.append(f"GOV-10: posible ruta local privada ({hit})")
+    if PRIVATE_PATH.search(text):
+        findings.append("GOV-10: posible ruta local privada (valor omitido)")
 
 
 def css_delimiters(code):
@@ -103,6 +124,27 @@ def css_delimiters(code):
     return f"delimitadores sin cerrar: {''.join(stack)}" if stack else None
 
 
+def _collect_article_meta(obj, languages, versions):
+    if isinstance(obj, list):
+        for item in obj:
+            _collect_article_meta(item, languages, versions)
+        return
+    if not isinstance(obj, dict):
+        return
+    if "@graph" in obj:
+        _collect_article_meta(obj["@graph"], languages, versions)
+    types = obj.get("@type", [])
+    if not isinstance(types, list):
+        types = [types]
+    if any(t in ARTICLE_TYPES for t in types):
+        in_lang = obj.get("inLanguage")
+        if isinstance(in_lang, str) and in_lang.strip():
+            languages.add(in_lang.strip().lower().split("-")[0])
+        ver = obj.get("version")
+        if ver is not None and str(ver).strip():
+            versions.add(str(ver).strip())
+
+
 class SvgChecks:
     def __init__(self):
         self.ids = Counter()
@@ -133,7 +175,7 @@ class SvgChecks:
                 self.findings.append(f"REG-22: ID SVG duplicado: {identifier}")
         for identifier in sorted(self.references - self.ids.keys()):
             self.findings.append(f"REG-22: referencia SVG sin destino: #{identifier}")
-        return self.findings
+        return sanitize_findings(self.findings)
 
 
 class HtmlChecksParser(HTMLParser):
@@ -142,10 +184,14 @@ class HtmlChecksParser(HTMLParser):
         self.checks = checks
         self.svg_depth = 0
         self.svg_count = 0
+        self.style_count = 0
+        self.external_scripts = 0
         self.in_script = False
         self.in_style = False
         self.in_json_ld = False
         self.in_inline_js = False
+        self.js_is_module = False
+        self.script_line = 0
         self.json_ld_chunks = []
         self.js_chunks = []
         self.inline_js_blocks = []
@@ -156,17 +202,26 @@ class HtmlChecksParser(HTMLParser):
         self.tag_stack = []
         self.img_srcs = []
         self.json_ld_objects = []
+        self.html_languages = set()
+        self.json_ld_languages = set()
+        self.versions = set()
         self.root_lang = None
         self.h1_count = 0
+
+    def _add_html_lang(self, value):
+        if isinstance(value, str) and value.strip():
+            norm = value.strip().lower()
+            self.html_languages.add(norm.split("-")[0])
+            self.root_lang = norm
 
     def handle_starttag(self, tag, attrs):
         attr_map = {key.lower(): (value or "") for key, value in attrs}
         line = self.getpos()[0]
 
-        if tag == "html" and attr_map.get("lang") and not self.root_lang:
-            self.root_lang = attr_map["lang"].strip().lower()
+        if tag == "html" and attr_map.get("lang"):
+            self._add_html_lang(attr_map["lang"])
         if attr_map.get("id") == "p52-report" and attr_map.get("lang"):
-            self.root_lang = attr_map["lang"].strip().lower()
+            self._add_html_lang(attr_map["lang"])
         if tag == "h1":
             self.h1_count += 1
 
@@ -175,15 +230,24 @@ class HtmlChecksParser(HTMLParser):
             self.svg_count += 1
         elif tag == "script":
             self.in_script = True
-            script_type = attr_map.get("type", "").strip().lower()
-            if script_type == "application/ld+json":
-                self.in_json_ld = True
-                self.json_ld_chunks = []
-            elif script_type in ("", "text/javascript", "application/javascript", "module") and not attr_map.get("src"):
-                self.in_inline_js = True
-                self.js_chunks = []
+            self.script_line = line
+            if "src" in attr_map:
+                if not attr_map["src"].strip():
+                    self.checks.findings.append(f"COD-03: src de <script> vacío (L{line})")
+                else:
+                    self.external_scripts += 1
+            else:
+                script_type = attr_map.get("type", "").partition(";")[0].strip().lower()
+                if script_type == "application/ld+json":
+                    self.in_json_ld = True
+                    self.json_ld_chunks = []
+                elif script_type in ("", "module") or JS_MIME.match(script_type):
+                    self.in_inline_js = True
+                    self.js_is_module = (script_type == "module")
+                    self.js_chunks = []
         elif tag == "style":
             self.in_style = True
+            self.style_count += 1
             self.style_chunks = []
             self.style_line = line
 
@@ -244,17 +308,20 @@ class HtmlChecksParser(HTMLParser):
         elif tag == "script":
             if self.in_json_ld:
                 raw = "".join(self.json_ld_chunks).strip()
-                if raw:
+                if not raw:
+                    self.checks.findings.append(f"COD-07: JSON-LD vacío (L{self.script_line})")
+                else:
                     try:
-                        self.json_ld_objects.append(json.loads(raw))
-                    except json.JSONDecodeError as err:
-                        self.checks.findings.append(f"COD-07: JSON-LD inválido ({err.msg})")
+                        obj = json.loads(raw, parse_constant=_reject_json_constant)
+                        self.json_ld_objects.append(obj)
+                        _collect_article_meta(obj, self.json_ld_languages, self.versions)
+                    except ValueError as err:
+                        self.checks.findings.append(f"COD-07: JSON-LD inválido ({err})")
                 self.in_json_ld = False
                 self.json_ld_chunks = []
             elif self.in_inline_js:
-                code = "".join(self.js_chunks).strip()
-                if code:
-                    self.inline_js_blocks.append(code)
+                code = "".join(self.js_chunks)
+                self.inline_js_blocks.append((self.js_is_module, self.script_line, code))
                 self.in_inline_js = False
                 self.js_chunks = []
             self.in_script = False
@@ -300,40 +367,49 @@ class HtmlChecksParser(HTMLParser):
             self.checks.findings.append(f"COD-03: etiqueta <{open_tag}> sin cerrar (L{open_line})")
         if self.h1_count > 1:
             self.checks.findings.append(f"COD-03: múltiples etiquetas <h1> ({self.h1_count})")
+        all_langs = self.html_languages | self.json_ld_languages
+        if len(all_langs) > 1:
+            self.checks.findings.append(
+                f"COD-07: idioma incoherente entre HTML y JSON-LD ({', '.join(sorted(all_langs))})"
+            )
 
 
 def check_js_syntax(blocks, findings):
+    """Comprueba sintaxis JS vía stdin sin ejecutar el código del candidato."""
     if not blocks:
         return
     node = shutil.which("node")
     if not node:
-        findings.append("COD-03: --check-js requiere 'node' disponible en PATH")
+        findings.append("SIN ACCESO: --check-js requiere 'node' disponible en PATH")
         return
-    with tempfile.TemporaryDirectory() as tmp:
-        for index, code in enumerate(blocks, start=1):
-            script_path = Path(tmp) / f"inline_{index}.js"
-            script_path.write_text(code, encoding="utf-8")
+    for is_module, line, code in blocks:
+        if not code.strip():
+            findings.append(f"COD-03: bloque JS vacío (L{line})")
+            continue
+        mode = "module" if is_module else "commonjs"
+        try:
             proc = subprocess.run(
-                [node, "--check", str(script_path)],
+                [node, "--check", f"--input-type={mode}", "-"],
+                input=code.encode("utf-8"),
                 capture_output=True,
-                text=True,
                 timeout=15,
             )
-            if proc.returncode != 0:
-                detail = (proc.stderr or proc.stdout).strip().splitlines()[:2]
-                findings.append(f"COD-03: error de sintaxis JS (bloque #{index}): {' | '.join(detail)}")
+        except (OSError, subprocess.TimeoutExpired) as err:
+            findings.append(f"SIN ACCESO: Node.js en L{line} ({type(err).__name__})")
+            continue
+        if proc.returncode != 0:
+            stderr = proc.stderr.decode("utf-8", errors="replace")
+            if "SyntaxError" in stderr:
+                findings.append(f"COD-03: error de sintaxis JS ({mode}, bloque en L{line})")
+            else:
+                findings.append(f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{line}")
 
 
-def _extract_jsonld_lang(json_ld_objects):
-    for obj in json_ld_objects:
-        if isinstance(obj, dict) and obj.get("inLanguage"):
-            return str(obj["inLanguage"]).strip().lower()
-    return None
-
-
-def inspect_html(path, *, check_js=False):
+def inspect_html(path, *, check_js=False, notes=None):
     checks = SvgChecks()
     text = path.read_text(encoding="utf-8-sig")
+    if not text.strip():
+        checks.findings.append("COD-03: HTML vacío")
     check_jsdelivr(text, checks.findings)
     check_private_paths(text, checks.findings)
     parser = HtmlChecksParser(checks)
@@ -343,22 +419,30 @@ def inspect_html(path, *, check_js=False):
     if parser.svg_depth:
         checks.findings.append("SVG en HTML sin cierre")
     if check_js:
+        if notes is not None:
+            count = len(parser.inline_js_blocks)
+            scope = f"Bloques de JS embebido: {count}" if count else "JS embebido: NO APLICABLE (0 bloques)"
+            notes.append(f"{path.name}: {scope}. Scripts externos fuera del análisis: {parser.external_scripts}")
         check_js_syntax(parser.inline_js_blocks, checks.findings)
+    languages = parser.html_languages | parser.json_ld_languages
     meta = {
         "ids": set(checks.ids.keys()),
         "svg_count": parser.svg_count,
+        "style_count": parser.style_count,
+        "inline_js_count": len(parser.inline_js_blocks),
         "img_srcs": Counter(parser.img_srcs),
         "json_ld_count": len(parser.json_ld_objects),
         "root_lang": parser.root_lang,
-        "json_ld_lang": _extract_jsonld_lang(parser.json_ld_objects),
+        "languages": languages,
+        "versions": set(parser.versions),
     }
     return checks.results(), meta
 
 
-def compare_pair(path_a, path_b, *, check_js=False):
+def compare_pair(path_a, path_b, *, check_js=False, notes=None):
     """Comprueba paridad estructural básica entre dos ediciones HTML (p. ej. ES/EN)."""
-    findings_a, meta_a = inspect_html(path_a, check_js=check_js)
-    findings_b, meta_b = inspect_html(path_b, check_js=check_js)
+    findings_a, meta_a = inspect_html(path_a, check_js=check_js, notes=notes)
+    findings_b, meta_b = inspect_html(path_b, check_js=check_js, notes=notes)
     pair_findings = []
 
     only_a = sorted(meta_a["ids"] - meta_b["ids"])
@@ -379,24 +463,47 @@ def compare_pair(path_a, path_b, *, check_js=False):
             f"TRA-01: distinto número de bloques JSON-LD ({meta_a['json_ld_count']} vs {meta_b['json_ld_count']})"
         )
 
-    for label, meta in ((path_a.name, meta_a), (path_b.name, meta_b)):
-        if meta["root_lang"] and meta["json_ld_lang"] and meta["root_lang"][:2] != meta["json_ld_lang"][:2]:
-            pair_findings.append(
-                f"TRA-01: idioma incoherente en {label} (HTML={meta['root_lang']!r} vs JSON-LD={meta['json_ld_lang']!r})"
-            )
-    if meta_a["root_lang"] and meta_b["root_lang"] and meta_a["root_lang"][:2] == meta_b["root_lang"][:2]:
+    if not meta_a["languages"] or not meta_b["languages"]:
+        pair_findings.append("TRA-01: falta idioma declarado en una o ambas ediciones")
+    elif meta_a["languages"] == meta_b["languages"]:
         pair_findings.append(
-            f"TRA-01: ambos archivos declaran el mismo idioma ({meta_a['root_lang']!r})"
+            f"TRA-01: ambos archivos declaran el mismo idioma ({', '.join(sorted(meta_a['languages']))})"
         )
 
-    return findings_a, findings_b, pair_findings
+    if meta_a["versions"] != meta_b["versions"]:
+        pair_findings.append(
+            f"TRA-01: versión distinta o ausente ({sorted(meta_a['versions'])} frente a {sorted(meta_b['versions'])})"
+        )
+
+    return findings_a, findings_b, sanitize_findings(pair_findings)
 
 
-def validate(path, *, check_js=False):
+def compare_base(current_path, base_path):
+    """Detecta pérdidas de IDs, scripts, estilos o cambio de idioma respecto a una base previa."""
+    _, current = inspect_html(current_path)
+    base_findings, base = inspect_html(base_path)
+    findings = []
+    if not base["ids"] and not base["inline_js_count"] and not base["style_count"] and not base_findings:
+        return ["SIN ACCESO: la base no contiene IDs, JavaScript ni estilos que comparar"]
+    if base["languages"] and current["languages"] and base["languages"] != current["languages"]:
+        findings.append("COD-03: la base y el candidato declaran idiomas distintos")
+    missing = sorted(base["ids"] - current["ids"])
+    if missing:
+        findings.append(f"COD-03: IDs ausentes respecto a la base ({len(missing)}): {', '.join(missing[:8])}")
+    if base["inline_js_count"] and not current["inline_js_count"]:
+        findings.append("COD-03: desapareció todo el JavaScript embebido de la base")
+    if base["style_count"] and not current["style_count"]:
+        findings.append("COD-03: desaparecieron todos los bloques <style> de la base")
+    return sanitize_findings(findings)
+
+
+def validate(path, *, check_js=False, notes=None):
     suffix = path.suffix.lower()
     if suffix in (".html", ".htm"):
-        findings, _ = inspect_html(path, check_js=check_js)
+        findings, _ = inspect_html(path, check_js=check_js, notes=notes)
         return findings
+    if check_js and notes is not None:
+        notes.append(f"{path.name}: --check-js NO APLICABLE (solo HTML)")
     checks = SvgChecks()
     if suffix in (".xml", ".svg"):
         data = path.read_bytes()
@@ -432,46 +539,62 @@ def main(argv=None):
     parser.add_argument("files", nargs="+", type=Path, help="Archivos XML, SVG o HTML")
     parser.add_argument("--check-js", action="store_true", help="Comprueba sintaxis de <script> embebidos con node --check")
     parser.add_argument("--pair", type=Path, help="Archivo HTML hermano (p. ej. edición EN) para comprobar paridad estructural")
+    parser.add_argument("--base", type=Path, help="Archivo HTML anterior del mismo idioma para detectar pérdidas")
     args = parser.parse_args(argv)
-    failed = False
 
-    if args.pair:
-        if len(args.files) != 1:
-            print("--pair requiere exactamente un archivo principal como argumento posicional", file=sys.stderr)
-            return 2
-        try:
-            fa, fb, fp = compare_pair(args.files[0], args.pair, check_js=args.check_js)
-        except (OSError, ValueError) as error:
-            print(str(error), file=sys.stderr)
-            return 1
-        for path, findings in ((args.files[0], fa), (args.pair, fb)):
-            if findings:
-                failed = True
-                for finding in findings:
-                    print(f"{path}: {finding}", file=sys.stderr)
-            else:
-                print(f"{path}: comprobaciones estáticas correctas")
-        if fp:
-            failed = True
-            for finding in fp:
-                print(f"PARIDAD ({args.files[0].name} <-> {args.pair.name}): {finding}", file=sys.stderr)
-        else:
-            print(f"PARIDAD ({args.files[0].name} <-> {args.pair.name}): paridad estructural correcta")
-        return int(failed)
+    all_paths = args.files + [p for p in (args.pair, args.base) if p]
+    if any(p.suffix.lower() not in (".html", ".htm", ".xml", ".svg") for p in all_paths):
+        print("Formatos admitidos: HTML, XML y SVG.", file=sys.stderr)
+        return 2
+    if (args.pair or args.base) and (
+        len(args.files) != 1 or any(p.suffix.lower() not in (".html", ".htm") for p in all_paths)
+    ):
+        print("--pair y --base requieren exactamente un HTML principal y comparaciones HTML.", file=sys.stderr)
+        return 2
+
+    states = set()
+    notes = []
+
+    def report(label, findings, ok_msg):
+        if not findings:
+            print(f"{label}: {ok_msg}")
+            return
+        for finding in findings:
+            states.add(2 if finding.startswith("SIN ACCESO") else 1)
+            print(f"{label}: {finding}", file=sys.stderr)
 
     for path in args.files:
         try:
-            findings = validate(path, check_js=args.check_js)
-        except (OSError, ValueError, ElementTree.ParseError) as error:
-            findings = [str(error)]
-        if findings:
-            failed = True
-            for finding in findings:
-                print(f"{path}: {finding}", file=sys.stderr)
-        else:
-            print(f"{path}: comprobaciones estáticas correctas")
-    return int(failed)
+            if args.pair:
+                fa, fb, fp = compare_pair(path, args.pair, check_js=args.check_js, notes=notes)
+                report(str(path), fa, "comprobaciones estáticas correctas")
+                report(str(args.pair), fb, "comprobaciones estáticas correctas")
+                report(f"PARIDAD ({path.name} <-> {args.pair.name})", fp, "paridad estructural correcta")
+            else:
+                findings = validate(path, check_js=args.check_js, notes=notes)
+                report(str(path), findings, "comprobaciones estáticas correctas")
+        except OSError as error:
+            report(str(path), [f"SIN ACCESO: {error}"], "")
+        except (ValueError, ElementTree.ParseError) as error:
+            report(str(path), [str(error)], "")
+
+        if args.base:
+            try:
+                fb = compare_base(path, args.base)
+                report(f"CONSERVACIÓN ({path.name} vs {args.base.name})", fb, "sin pérdidas respecto a la base")
+            except OSError as error:
+                report("CONSERVACIÓN", [f"SIN ACCESO: {error}"], "")
+            except ValueError as error:
+                report("CONSERVACIÓN", [str(error)], "")
+
+    for note in notes:
+        print(note)
+
+    return 1 if 1 in states else (2 if 2 in states else 0)
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main())
