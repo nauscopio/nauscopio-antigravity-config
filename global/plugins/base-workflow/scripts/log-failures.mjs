@@ -90,7 +90,7 @@ try {
     (fs.constants.O_NOFOLLOW ?? 0);
   fd = fs.openSync(outPath, flags, 0o600);
   const fdStat = fs.fstatSync(fd);
-  if (fdStat.isFile()) {
+  if (fdStat.isFile() && fdStat.nlink === 1) {
     fs.writeSync(fd, JSON.stringify(row) + "\n", undefined, "utf8");
   }
 } catch {

@@ -62,7 +62,7 @@ try {
   const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
   fd = fs.openSync(lessonsFile, flags);
   const stat = fs.fstatSync(fd);
-  if (!stat.isFile() || stat.size > 32768) {
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 32768) {
     process.stdout.write("{}");
     process.exit(0);
   }

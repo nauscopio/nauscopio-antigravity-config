@@ -63,9 +63,13 @@ def sanitize_findings(findings):
     return cleaned
 
 
+CSS_URL_FUNC = re.compile(r"""url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s'"]+))\s*\)""", re.IGNORECASE)
+QUOTED_LITERAL = re.compile(r'"([^"]+)"|\'([^\']+)\'')
+
+
 def check_jsdelivr_url(url, findings, *, label=None):
     parsed = urlsplit(url.strip())
-    if parsed.netloc.lower() != "cdn.jsdelivr.net":
+    if (parsed.hostname or "").lower() != "cdn.jsdelivr.net":
         return
     path = parsed.path
     suffix = f" ({label})" if label else ""
@@ -78,6 +82,38 @@ def check_jsdelivr_url(url, findings, *, label=None):
             findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres (falta @sha){suffix}")
         elif ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
             findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres{suffix}")
+
+
+def _extract_attr_urls(attr_name, attr_val):
+    ns, _, local = attr_name.rpartition("}")
+    local_low = local.lower()
+    if local_low == "style":
+        return [m.group(1) or m.group(2) or m.group(3) for m in CSS_URL_FUNC.finditer(attr_val)]
+    if local_low == "srcset":
+        urls = []
+        for part in attr_val.split(","):
+            tokens = part.strip().split()
+            if tokens:
+                urls.append(tokens[0])
+        return urls
+    if local_low.startswith("expr:") or "expr" in ns.lower():
+        urls = []
+        for m in QUOTED_LITERAL.finditer(attr_val):
+            lit = (m.group(1) or m.group(2) or "").strip()
+            if lit:
+                urls.append(lit)
+        return urls or [attr_val.strip()]
+    return [attr_val.strip()]
+
+
+def _check_attr_jsdelivr(tag, attr_name, attr_val, findings, *, line=None):
+    urls = _extract_attr_urls(attr_name, attr_val)
+    local_name = attr_name.rsplit("}", 1)[-1]
+    loc = f" L{line}" if line is not None else ""
+    for idx, url in enumerate(urls, 1):
+        if "cdn.jsdelivr.net" in url.lower():
+            pos = f"#{idx}" if len(urls) > 1 else ""
+            check_jsdelivr_url(url, findings, label=f"<{tag} {local_name}{pos}>{loc}")
 
 
 def check_jsdelivr(text, findings):
@@ -225,6 +261,7 @@ class HtmlChecksParser(HTMLParser):
         self.tag_stack = []
         self.img_srcs = []
         self.json_ld_objects = []
+        self.json_ld_incomplete = False
         self.html_languages = set()
         self.json_ld_languages = set()
         self.versions = set()
@@ -283,7 +320,7 @@ class HtmlChecksParser(HTMLParser):
 
         for attr_name, attr_val in attr_map.items():
             if "cdn.jsdelivr.net" in attr_val.lower():
-                check_jsdelivr_url(attr_val, self.checks.findings, label=f"<{tag} {attr_name}> L{line}")
+                _check_attr_jsdelivr(tag, attr_name, attr_val, self.checks.findings, line=line)
 
         if tag == "img":
             src = attr_map.get("src", "").strip()
@@ -348,6 +385,7 @@ class HtmlChecksParser(HTMLParser):
                         self.json_ld_objects.append(obj)
                         _collect_article_meta(obj, self.json_ld_languages, self.versions, self.checks.findings)
                     except RecursionError:
+                        self.json_ld_incomplete = True
                         self.checks.findings.append(
                             f"SIN ACCESO: JSON-LD supera el límite de anidación de Python (L{self.script_line})"
                         )
@@ -474,6 +512,7 @@ def inspect_html(path, *, check_js=False, notes=None):
         "inline_js_count": len(parser.inline_js_blocks),
         "img_srcs": Counter(parser.img_srcs),
         "json_ld_count": len(parser.json_ld_objects),
+        "json_ld_incomplete": parser.json_ld_incomplete,
         "root_lang": parser.root_lang,
         "languages": languages,
         "versions": set(parser.versions),
@@ -497,22 +536,36 @@ def _diff_pair_meta(name_a, meta_a, name_b, meta_b):
         )
     if meta_a["img_srcs"] != meta_b["img_srcs"]:
         pair_findings.append("TRA-01: las fuentes src de <img> no coinciden entre pares")
+    ld_incomplete = meta_a["json_ld_incomplete"] or meta_b["json_ld_incomplete"]
     if meta_a["json_ld_count"] != meta_b["json_ld_count"]:
-        pair_findings.append(
-            f"TRA-01: distinto número de bloques JSON-LD ({meta_a['json_ld_count']} vs {meta_b['json_ld_count']})"
-        )
+        if ld_incomplete:
+            pair_findings.append("SIN ACCESO: bloques JSON-LD sin comprobar por límite de anidación")
+        else:
+            pair_findings.append(
+                f"TRA-01: distinto número de bloques JSON-LD ({meta_a['json_ld_count']} vs {meta_b['json_ld_count']})"
+            )
 
     if not meta_a["languages"] or not meta_b["languages"]:
-        pair_findings.append("TRA-01: falta idioma declarado en una o ambas ediciones")
+        missing_unreadable = (
+            (not meta_a["languages"] and meta_a["json_ld_incomplete"])
+            or (not meta_b["languages"] and meta_b["json_ld_incomplete"])
+        )
+        if missing_unreadable:
+            pair_findings.append("SIN ACCESO: idioma sin comprobar por JSON-LD incompleto")
+        else:
+            pair_findings.append("TRA-01: falta idioma declarado en una o ambas ediciones")
     elif meta_a["languages"] == meta_b["languages"]:
         pair_findings.append(
             f"TRA-01: ambos archivos declaran el mismo idioma ({', '.join(sorted(meta_a['languages']))})"
         )
 
     if meta_a["versions"] != meta_b["versions"]:
-        pair_findings.append(
-            f"TRA-01: versión distinta o ausente ({sorted(meta_a['versions'])} frente a {sorted(meta_b['versions'])})"
-        )
+        if ld_incomplete:
+            pair_findings.append("SIN ACCESO: versión sin comprobar por JSON-LD incompleto")
+        else:
+            pair_findings.append(
+                f"TRA-01: versión distinta o ausente ({sorted(meta_a['versions'])} frente a {sorted(meta_b['versions'])})"
+            )
 
     return sanitize_findings(pair_findings)
 
@@ -533,11 +586,17 @@ def compare_base(current_path, base_path):
         pass
     _, current = inspect_html(current_path)
     base_findings, base = inspect_html(base_path)
-    findings = [f"Base no válida: {item}" for item in base_findings]
+    findings = [
+        f"SIN ACCESO: base incompleta ({item})" if item.startswith("SIN ACCESO") else f"Base no válida: {item}"
+        for item in base_findings
+    ]
     if not base["ids"] and not base["inline_js_count"] and not base["style_count"] and not findings:
         return ["SIN ACCESO: la base no contiene IDs, JavaScript ni estilos que comparar"]
     if base["languages"] and not current["languages"]:
-        findings.append("COD-03: desapareció el idioma declarado respecto a la base")
+        if current["json_ld_incomplete"]:
+            findings.append("SIN ACCESO: idioma del candidato sin comprobar por JSON-LD incompleto")
+        else:
+            findings.append("COD-03: desapareció el idioma declarado respecto a la base")
     elif base["languages"] and current["languages"] and base["languages"] != current["languages"]:
         findings.append("COD-03: la base y el candidato declaran idiomas distintos")
     missing = sorted(base["ids"] - current["ids"])
@@ -564,7 +623,11 @@ def validate(path, *, check_js=False, notes=None):
         if suffix == ".xml" and not re.match(rb"<\?xml\s", data):
             checks.findings.append("REG-09: la declaración XML debe abrir la primera línea")
         check_private_paths(text, checks.findings)
-        root = ElementTree.fromstring(data)
+        try:
+            root = ElementTree.fromstring(data)
+        except RecursionError:
+            checks.findings.append("SIN ACCESO: XML supera el límite de anidación de Python")
+            return checks.results()
         if suffix == ".svg" and root.tag not in ("svg", SVG_NS + "svg"):
             checks.findings.append("El elemento raíz del archivo SVG debe ser svg")
         inspect_xml(root, checks, is_xml=(suffix == ".xml"))
@@ -574,23 +637,26 @@ def validate(path, *, check_js=False, notes=None):
 
 
 def inspect_xml(element, checks, in_svg=False, is_xml=False):
-    tag = element.tag.rsplit("}", 1)[-1]
-    in_svg = in_svg or tag == "svg"
-    checks.inspect(tag, element.attrib, in_svg)
-    if is_xml:
-        for attr_name, attr_val in element.attrib.items():
-            if "cdn.jsdelivr.net" in attr_val.lower():
-                check_jsdelivr_url(attr_val, checks.findings, label=f"<{tag} {attr_name}>")
-        if element.text and "cdn.jsdelivr.net" in element.text.lower():
-            check_jsdelivr(element.text, checks.findings)
-        if element.tail and "cdn.jsdelivr.net" in element.tail.lower():
-            check_jsdelivr(element.tail, checks.findings)
-    if is_xml and tag == "script" and element.text:
-        cleaned = URL_SCHEME.sub("", element.text)
-        if XML_LINE_COMMENT.search(cleaned):
-            checks.findings.append("GOV-04/REG-09: comentario '//' dentro de <script> en tema XML")
-    for child in element:
-        inspect_xml(child, checks, in_svg, is_xml)
+    stack = [(element, in_svg)]
+    while stack:
+        elem, cur_svg = stack.pop()
+        tag = elem.tag.rsplit("}", 1)[-1]
+        cur_svg = cur_svg or tag == "svg"
+        checks.inspect(tag, elem.attrib, cur_svg)
+        if is_xml:
+            for attr_name, attr_val in elem.attrib.items():
+                if "cdn.jsdelivr.net" in attr_val.lower():
+                    _check_attr_jsdelivr(tag, attr_name, attr_val, checks.findings)
+            if elem.text and "cdn.jsdelivr.net" in elem.text.lower():
+                check_jsdelivr(elem.text, checks.findings)
+            if elem.tail and "cdn.jsdelivr.net" in elem.tail.lower():
+                check_jsdelivr(elem.tail, checks.findings)
+        if is_xml and tag == "script" and elem.text:
+            cleaned = URL_SCHEME.sub("", elem.text)
+            if XML_LINE_COMMENT.search(cleaned):
+                checks.findings.append("GOV-04/REG-09: comentario '//' dentro de <script> en tema XML")
+        for child in reversed(list(elem)):
+            stack.append((child, cur_svg))
 
 
 def main(argv=None):

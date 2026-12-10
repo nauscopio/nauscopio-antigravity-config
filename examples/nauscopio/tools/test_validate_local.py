@@ -360,6 +360,57 @@ class ValidateLocalTests(unittest.TestCase):
             self.assertIn("sin atributo alt", buf_batch.getvalue())
             self.assertNotIn("RecursionError", buf_batch.getvalue())
 
+    def test_atributos_compuestos_metadatos_ilegibles_y_xml_profundo(self):
+        cdn = "https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets"
+        url = cdn + "/a.png"
+        pinned = cdn + "@" + "a" * 40 + "/a.png"
+        port = url.replace(".net/", ".net:443/")
+        root_xml = '<?xml version="1.0" encoding="UTF-8"?><root xmlns:expr="urn:expr">'
+
+        cases = [
+            ("css.html", f'<div style="background-image:url({url})"></div>', 1),
+            ("s1.html", f'<img src="x" alt="" srcset="x.png 1x, {url} 2x">', 1),
+            ("s2.html", f'<img src="x" alt="" srcset="x.png 1x,{url} 2x">', 1),
+            ("s3.html", f'<img src="x" alt="" srcset="{url} 1x, {url} 2x">', 2),
+            ("s4.html", f'<img src="x" alt="" srcset="{pinned} 1x, {pinned} 2x">', 0),
+            ("expr.xml", root_xml + f'<script expr:src="&quot;{url}&quot;"/></root>', 1),
+            ("css.xml", root_xml + f'<box style="background:url({url})"/></root>', 1),
+            ("port.html", f'<script src="{port}"></script>', 1),
+            ("ext.html", f'<a href="https://example.invalid/?next={url}">Texto</a>', 0),
+        ]
+        for name, content, exp in cases:
+            findings = self._write_and_validate(name, content)
+            self.assertEqual(sum(1 for f in findings if "GOV-04" in f), exp, name)
+
+        def article(lang, depth):
+            item = '{"@type":"Article","version":"1","inLanguage":"' + lang + '"}'
+            graph = "[" * depth + item + "]" * depth
+            return f'<p id="x"></p><script type="application/ld+json">{{"@graph":{graph}}}</script>'
+
+        with tempfile.TemporaryDirectory() as tmp:
+            es1 = Path(tmp) / "es1.html"
+            en_deep = Path(tmp) / "en_deep.html"
+            es_deep = Path(tmp) / "es_deep.html"
+            xml_deep = Path(tmp) / "deep.xml"
+            img = Path(tmp) / "img.html"
+
+            es1.write_text(article("es", 1), encoding="utf-8")
+            en_deep.write_text(article("en", 1500), encoding="utf-8")
+            es_deep.write_text(article("es", 1500), encoding="utf-8")
+            xml_deep.write_text(root_xml + "<x>" * 1500 + "</x>" * 1500 + "</root>", encoding="utf-8")
+            img.write_text("<img>", encoding="utf-8")
+
+            self.assertEqual(main([str(es1), "--pair", str(en_deep)]), 2)
+            self.assertEqual(main([str(es1), "--base", str(es_deep)]), 2)
+            self.assertEqual(main([str(es_deep), "--base", str(es1)]), 2)
+
+            buf = StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                code = main([str(xml_deep), str(img)])
+            self.assertEqual(code, 1)
+            self.assertIn("sin atributo alt", buf.getvalue())
+            self.assertNotIn("RecursionError", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
