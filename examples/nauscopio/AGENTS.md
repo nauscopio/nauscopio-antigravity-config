@@ -25,4 +25,4 @@ Fuentes vivas: README.md (activos/SHA, GOV-08), docs/regresiones.md, CHANGELOG.m
 - `node --check <ruta-al-js>`
 - XML del tema, SVG y HTML modificados: aplicar COD-02 al candidato con `tools/validate_local.py`. Consultar `tools/README.md` del proyecto maestro.
 - `python docs/generar_portable.py` (solo actualización autorizada de normas).
-- Chrome DevTools/Playwright: DOM, consola, accesibilidad, LCP/CWV; skill nauscopio-release, COD-08. Skills nauscopio-translate y nauscopio-audit-report según tarea.
+- Chrome DevTools/Playwright: DOM, consola, accesibilidad, LCP/CWV; skill nauscopio-release, COD-08. Skills `nauscopio-translate`, `nauscopio-audit-report`, `nauscopio-editorial` y `nauscopio-frontend-design` según tarea.

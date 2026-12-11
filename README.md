@@ -15,20 +15,27 @@ nauscopio-antigravity-config/
 │   │   └── base-workflow/                 # Flujo base (spec-delivery, adversarial-review, deep-research, verify-readonly + hooks)
 │   └── skills/
 │       ├── chatgpt-second-opinion/        # Segunda opinión de solo lectura vía @openai/codex
+│       ├── gemini-frontend-design/        # Skill oficial de diseño UI/web de Google Gemini (Apache-2.0)
 │       └── swarm-protocol/                # Protocolo adaptativo (fases 0–5) solo para sesiones /swarm
 ├── examples/
 │   └── nauscopio/
 │       ├── .agents/
 │       │   ├── hooks.json                 # Hook Stop del proyecto (nauscopio-stop-check)
-│       │   └── hooks/stop-check.mjs       # Ejecuta unittest y node --check al detectar cambios en tools/ o assets/
+│       │   ├── hooks/stop-check.mjs       # Ejecuta unittest y node --check al detectar cambios en tools/ o assets/
+│       │   └── skills/
+│       │       ├── nauscopio-editorial/   # Revisión, edición y humanización editorial + correcciones-estilo.md
+│       │       └── nauscopio-frontend-design/ # Diseño visual y accesibilidad WCAG 2.2 (V1.2.0) + pruebas-visuales.md
 │       ├── AGENTS.md                                  # Reglas de proyecto ligeras (28 líneas)
+│       ├── DESIGN.md                                  # Identidad visual V1.1.0 (tokens YAML/MD, contraste y componentes)
 │       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
 │       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Guía compacta de referencia para Proyectos de ChatGPT
 │       ├── NAUSCOPIO-Gemini-Global-R1.txt             # Preferencias personales generales para Gemini web (Ajustes → Instrucciones)
 │       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt # Instrucciones para Habilidad de Nauscopio en Gemini web (junto al -R3.md)
 │       └── tools/
 │           ├── validate_local.py                      # Puerta determinista en Python stdlib (HTML/CSS/SVG/ARIA/GOV-10, --check-js, --pair, --base)
-│           └── test_validate_local.py                 # Batería unitaria autónoma del validador (sin red)
+│           ├── test_validate_local.py                 # Batería unitaria autónoma del validador (sin red)
+│           ├── check_design_tokens.py                 # Verificador determinista de DESIGN.md frente al CSS vigente
+│           └── test_check_design_tokens.py            # Batería unitaria del verificador de tokens (21 tests)
 ├── .gitignore
 └── README.md
 ```
@@ -43,8 +50,9 @@ Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Downl
 | `global/mcp_config.example.json` | Copiar y adaptar ruta local a `%USERPROFILE%\.gemini\config\mcp_config.json` (opcional) | `~/.gemini/config/mcp_config.json` (opcional) |
 | `global/plugins/base-workflow/` | `%USERPROFILE%\.gemini\config\plugins\base-workflow\` | `~/.gemini/config/plugins/base-workflow/` |
 | `global/skills/chatgpt-second-opinion/` | `%USERPROFILE%\.gemini\config\skills\chatgpt-second-opinion\` | `~/.gemini/config/skills/chatgpt-second-opinion/` |
+| `global/skills/gemini-frontend-design/` | `%USERPROFILE%\.gemini\config\skills\gemini-frontend-design\` | `~/.gemini/config/skills/gemini-frontend-design/` |
 | `global/skills/swarm-protocol/` | `%USERPROFILE%\.gemini\config\skills\swarm-protocol\` | `~/.gemini/config/skills/swarm-protocol/` |
-| `examples/nauscopio/` | Referencia para la raíz de tu propio proyecto (`AGENTS.md`, `.agents/hooks*` y `tools/`) | Referencia para la raíz de tu propio proyecto |
+| `examples/nauscopio/` | Referencia para la raíz de tu propio proyecto (`AGENTS.md`, `DESIGN.md`, `.agents/` y `tools/`) | Referencia para la raíz de tu propio proyecto |
 
 ## Verificación rápida tras descargar
 
