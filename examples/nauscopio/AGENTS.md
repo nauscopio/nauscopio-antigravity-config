@@ -1,13 +1,13 @@
 # Nauscopio — Antigravity · perfil ligero R3 (03-12-2026)
 
-Fuente maestra: `.agents/rules/`. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.6. GOV prevalece, incluidos plugins globales (base-workflow). GOV (`nauscopio-debug-mirrors.md`) ya carga siempre (`always_on`); leer los demás módulos completos solo cuando la tarea los requiera, sin lecturas redundantes ni omitir cobertura.
+Fuente maestra: `.agents/rules/`. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.6. GOV prevalece, incluidos plugins globales (base-workflow). GOV (`nauscopio-debug-mirrors.md`) está configurado como `always_on`; comprobar la carga efectiva; leer los demás módulos completos solo cuando la tarea los requiera, sin lecturas redundantes ni omitir cobertura.
 - GOV: nauscopio-debug-mirrors.md (01–10).
 - COD: nauscopio-audit-code.md (01–08).
 - CNT: nauscopio-audit-content.md (01–07).
 - TRA: nauscopio-translation.md (01–06).
 - OPS: nauscopio-agent-orchestration.md (01–17).
 
-Fuentes vivas: README.md (activos/SHA, GOV-08), docs/regresiones.md, CHANGELOG.md, HANDOFF.md (leer tras relevo). Guía auxiliar: NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt; portable íntegro V11.2.3, no sustituyen módulos.
+Fuentes vivas: README.md (activos/SHA, GOV-08), docs/regresiones.md, CHANGELOG.md y HANDOFF.md cuando existan en el proyecto local (no se distribuyen registros operativos). Guía auxiliar histórica: NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt. Perfil ChatGPT actual: `profiles/chatgpt/` del repositorio. El portable íntegro V11.2.3 no sustituye la consulta de los módulos aplicables.
 
 ## Ejecución y cierre
 - Blogger: https://nauscopio.blogspot.com; GitHub nauscopio/nauscopio-assets; jsDelivr por SHA completo, nunca @main/@latest (GOV-04). initP52.js: Vanilla JS, IIFE 'use strict', cero dependencias/trackers/analítica, i18n es/en/de/ca. Local ≠ producción.

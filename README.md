@@ -1,6 +1,6 @@
 # nauscopio-antigravity-config
 
-Configuración ligera y probada de **Antigravity** utilizada en el proyecto **Nauscopio**. (Para agentes de IA, ver índice estructurado en [`llms.txt`](llms.txt).)
+Configuraciones públicas de **Antigravity/Gemini, ChatGPT y Chat On Steroids** utilizadas en el proyecto **Nauscopio**. Edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
 **Principio:** menos andamio, MCPs selectivos solo ante necesidad real (datos públicos en local) y más verificación determinista en shell y hooks (`validate_local.py`, `stop-check.mjs`, `unittest`) frente a prompts inflados.
 
@@ -8,42 +8,35 @@ Configuración ligera y probada de **Antigravity** utilizada en el proyecto **Na
 
 ```text
 nauscopio-antigravity-config/
-├── global/
-│   ├── GEMINI.md                          # Reglas globales del usuario
-│   ├── mcp_config.example.json            # Ejemplo saneado de MCPs selectivos (INE local + World Bank Data360)
-│   ├── plugins/
-│   │   └── base-workflow/                 # Flujo base (spec-delivery, adversarial-review, deep-research, verify-readonly + hooks)
-│   └── skills/
-│       ├── chatgpt-second-opinion/        # Segunda opinión de solo lectura vía @openai/codex
-│       ├── gemini-frontend-design/        # Skill oficial de diseño UI/web de Google Gemini (Apache-2.0)
-│       └── swarm-protocol/                # Protocolo adaptativo (fases 0–5) solo para sesiones /swarm
-├── examples/
-│   └── nauscopio/
-│       ├── .agents/
-│       │   ├── hooks.json                 # Hook Stop del proyecto (nauscopio-stop-check)
-│       │   ├── hooks/stop-check.mjs       # Ejecuta unittest y node --check al detectar cambios en tools/ o assets/
-│       │   └── skills/
-│       │       ├── nauscopio-editorial/   # Revisión, edición y humanización editorial + correcciones-estilo.md
-│       │       └── nauscopio-frontend-design/ # Diseño visual y accesibilidad WCAG 2.2 (V1.2.0) + pruebas-visuales.md
-│       ├── AGENTS.md                                  # Reglas de proyecto ligeras (28 líneas)
-│       ├── DESIGN.md                                  # Identidad visual V1.1.0 (tokens YAML/MD, contraste y componentes)
-│       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md      # Paquete portable único para Gemini web, Claude o ChatGPT
-│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt # Guía compacta de referencia para Proyectos de ChatGPT
-│       ├── NAUSCOPIO-Gemini-Global-R1.txt             # Preferencias personales generales para Gemini web (Ajustes → Instrucciones)
-│       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt # Instrucciones para Habilidad de Nauscopio en Gemini web (junto al -R3.md)
-│       └── tools/
-│           ├── validate_local.py                      # Puerta determinista en Python stdlib (HTML/CSS/SVG/ARIA/GOV-10, --check-js, --pair, --base)
-│           ├── test_validate_local.py                 # Batería unitaria autónoma del validador (sin red)
-│           ├── check_design_tokens.py                 # Verificador determinista de DESIGN.md frente al CSS vigente
-│           └── test_check_design_tokens.py            # Batería unitaria del verificador de tokens (21 tests)
-├── .gitignore
-├── llms.txt                               # Índice compacto en Markdown para agentes de IA
+├── global/                         # Antigravity: GEMINI.md, MCP de ejemplo, plugins, skills
+├── examples/nauscopio/              # Núcleo común + perfil Antigravity R3
+│   ├── .agents/rules/               # GOV, COD, CNT, TRA, OPS
+│   ├── .agents/hooks/               # Hook Stop de Antigravity
+│   ├── .agents/skills/              # Editorial V1.1.0, frontend V1.2.0, traducción, auditoría, release
+│   ├── AGENTS.md
+│   ├── DESIGN.md                    # V1.1.0
+│   ├── README.md                   # Inventario y activos externos fijados por SHA
+│   ├── Directivas y perfiles Gemini web
+│   ├── docs/                       # Regresiones, generador del portable y plantilla
+│   └── tools/                      # Validadores, auditor, tests y MCP de ejemplo
+├── profiles/
+│   ├── chatgpt/                    # Personal R2, proyecto R9, portable R5
+│   └── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R6 + 4 referencias, tools
+├── llms.txt                        # Índice compacto para agentes
 └── README.md
 ```
 
+## Elegir una configuración
+
+- **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
+- **ChatGPT:** [perfil personal R2, proyecto R9 y portable R5](profiles/chatgpt/README.md). El R3 anterior se conserva como referencia histórica.
+- **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R6](profiles/chat-on-steroids/README.md).
+- **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluido el [humanizador editorial V1.1.0](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
+- [Mapa de perfiles](profiles/README.md) y [documentación oficial de Antigravity para agentes](https://antigravity.google/llms.txt).
+
 ## Instalación
 
-Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Download ZIP**).
+Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Download ZIP**). Compara y respalda archivos antes de copiar. Para ChatGPT y CoS usa los README de los perfiles correspondientes; la tabla siguiente corresponde exclusivamente a Antigravity.
 
 | Origen en este repo | Destino en Windows | Destino en macOS / Linux |
 | :--- | :--- | :--- |
@@ -68,9 +61,18 @@ cd examples/nauscopio
 python -B -m unittest tools/test_validate_local.py -v
 ```
 
+Para CoS, desde la raíz del repositorio:
+
+```bash
+cd profiles/chat-on-steroids
+python -B -m unittest -b -v tools/test_validate_local.py
+```
+
+El adaptador público utiliza el motor compartido; en una instalación separada consulta `NAUSCOPIO_MASTER`. El comprobador de diseño exige las cuatro fuentes CSS/JS verificadas, **no incluidas** en este repositorio: [descargas fijadas por commit](examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan). No se acredita la carga automática de las skills ni el funcionamiento de una instalación por haber descargado los archivos.
+
 Códigos de salida de `validate_local.py`: `0` = limpio, `1` = hallazgos en `stderr` con código de regla, `2` = archivo o dependencia no disponible (`SIN ACCESO`).
 
 ## Seguridad
 
-- Este repositorio **no** contiene credenciales, claves API ni rutas personales.
+- La edición pública excluye credenciales, claves API, rutas personales, estado de cuentas, memoria privada, borradores y registros operativos. Usar únicamente plantillas saneadas; no subir configuraciones reales ni historiales.
 - **Nunca** borres ni sobrescribas a ciegas `%USERPROFILE%\.gemini\` completo: esa carpeta guarda también tus conversaciones, caché y estado de Antigravity. Copia solo los archivos o subcarpetas concretas.

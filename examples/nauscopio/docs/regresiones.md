@@ -1,0 +1,38 @@
+# Historial de Defectos y Pruebas de Regresión — Nauscopio
+
+Registro heredado de V11.1 de defectos reportados en Nauscopio (`nauscopio.blogspot.com`) y sus pruebas de regresión asociadas. Las entradas REG-01–15 proceden del ZIP V11.1; sus fuentes originales, fechas y versiones no están incluidas de forma sistemática: evidencia histórica pendiente de cotejo. Consultar antes de editar plantillas, activos compartidos o índices (`GOV-08`, `COD-04`, `COD-08`).
+
+| ID | Defecto histórico documentado | Regla asociada | Prueba de regresión (Local / Chromium y Blogger real) |
+| :--- | :--- | :--- | :--- |
+| `REG-01` | Etiquetas HTML literales sin escapar (`<a>`, `<main>`, `<div class="...">`) en prosa o changelogs provocan cascadas de nodos fantasmas hasta el `<footer>` y rompen `querySelector('main')`. | `COD-03` | Inspeccionar DOM renderizado en navegador y verificar que `document.querySelector('main')` contiene el cuerpo esperado y ningún nodo de prosa queda envuelto en `<a>` fantasma. |
+| `REG-02` | Cierre `</div>` omitido en `.indice-card` cierra prematuramente `.indice-grid` y apila las tarjetas siguientes fuera de la rejilla de 2 columnas. | `COD-03` | Comprobar equilibrio de `<div>` en `.indice-grid` y verificar visualmente 2 columnas en escritorio (`1280×900`) tanto en local como en Blogger publicado. |
+| `REG-03` | Atributo XML `height="auto"` en `<svg>` embebidos dispara el error de consola `Error: <svg> attribute height: Expected length, "auto"`. | `COD-03` | Verificar `0` errores SVG en consola y comprobar que los SVG usan `viewBox` + `width="100%"` con altura controlada vía CSS (`max-width: 100%; height: auto`). |
+| `REG-04` | En `.indice-card` con Flexbox (`display: flex; flex-direction: column`), `gap` y `margin` se suman en lugar de colapsar. | `COD-04` | Verificar en estilos computados que `margin` vertical de hijos directos y `gap` del contenedor no generan doble separación. |
+| `REG-05` | Reglas heredadas de `<b:skin>` (`li { margin: 10px }` y `#p52-report .indice-card.compact h3 > a { min-height: 44px; padding: 8px 0 }`) alteran listas y tarjetas compactas. | `COD-04` | Probar en **Blogger real publicado** (donde aplica `<b:skin>`) que las listas y tarjetas compactas sobrescriben explícitamente ambos valores. |
+| `REG-06` | En modo oscuro (`#p52-report:not(.light)`), `.portada-bigcard` fuerza fondo claro y reduce contraste en `.chip.*`, `.count-bubble`, `.ghost` o `<strong>`. | `COD-04` | Activar `#p52-theme-toggle` en portada y verificar la convención reforzada ≥ `4,5:1` en los elementos textuales de `.portada-bigcard`. |
+| `REG-07` | Huecos Flexbox en `.kicker` (`display: inline-flex; gap: Xpx`) separan palabra y `<span>` dinámico generando textos como `"3 informe s"`. | `COD-04` | Verificar en DOM renderizado que palabra + `<span>` dinámico están envueltos en un único `<span>` padre sin espacio espurio. |
+| `REG-08` | Iconos SVG de botones/UI sin `aria-hidden="true"` heredan caja blanca en modo oscuro en lugar de `currentColor`. | `COD-04` | Alternar modo oscuro y comprobar que iconos UI decorativos conservan su semántica y no reciben caja blanca; los esquemas técnicos conservan fondo `#FFFFFF` y texto `#111111`. |
+| `REG-09` | Comentarios `//` en `<script>` inline del Tema XML partidos por el ajuste de línea de Blogger provocan `SyntaxError` y pantalla en blanco en `recoverRoot()`. | `GOV-04`, `COD-05` | Verificar línea `1` `<?xml`, ausencia de comentarios de línea `//` en `<script>` inline del XML (no confundir con URLs o cadenas) y probar carga directa de `https://nauscopio.blogspot.com/` sin pantalla en blanco ni errores de consola. |
+| `REG-10` | Conteo `.p52-readtime` tomaba el primer `querySelector('main, ...')` y fallaba si existía un nodo previo vacío o corto. | `COD-05` | Verificar que `initP52.js` evalúa todos los candidatos, selecciona el de mayor conteo y cae a `#p52-report` si es `< 200` palabras. |
+| `REG-11` | `initCalculators` imprimía cabecera `<span class="co-head">Comparación de escenarios fijos</span>` vacía en páginas con `data-refs` sin `#c-load`. | `COD-05` | Probar una página con `data-refs` sin `#c-load` y confirmar que no se renderiza cabecera vacía ni divisiones por cero; probar `Zmin > Znom` con aviso y valores original/efectivo. |
+| `REG-12` | Anexos `<details>` con IDs acentuados o codificados en `location.hash` no se abrían automáticamente al cargar. | `COD-05` | Navegar a una URL con `#ancla` codificada y verificar apertura automática del `<details>` correspondiente sin excepción JS. |
+| `REG-13` | `NauscopioCounters` hacía `fetch()` al HTML completo de los índices (`~125 KB` por visita) solo para contar `hasPart.length`. | `COD-05`, `COD-06` | Verificar en pestaña Red del navegador que portada lee `#nauscopio-source-counts` sin lanzar `fetch()` hacia páginas índice. |
+| `REG-14` | Erratas tipográficas visibles en UI/chips entre espejos (p. ej. `"Tarragon CAT"` vs `"Tarragona CAT"`). | `CNT-05` | Revisar texto visible en badges, chips y tarjetas de ambos espejos (`es`/`en`/`ca`/`de`) tras cada edición. |
+| `REG-15` | Bloques `<style>` inline repetidos en múltiples páginas (`.aside` scrollable en 23 páginas, `.calc-card h3.seo-level-fix` en 6 páginas, `<style>` de portada `~16 KB`). | `COD-04`, `COD-06` | Verificar que los estilos compartidos residen en `report-core.min.css` o `portada.min.css` según inventario de `README.md`. |
+
+## Casos adicionales (candidatos; no certificados como incidencias históricas)
+
+Los siguientes casos derivan de la auditoría conversacional de V11.1. Se mantienen como pruebas propuestas hasta adjuntar fuente original, fecha, versión y evidencia reproducible. No duplican el registro histórico confirmado.
+
+| ID | Caso | Regla | Prueba |
+|---|---|---|---|
+| `REG-16` | Doble visor de fotos | `COD-05`, `COD-08` | Apertura única; X/Escape; tamaño y foco restaurados; sin reaparición. |
+| `REG-17` | Cierre de enlace escapado | `COD-03` | DOM y texto visible: buscar cierre literal espurio y enlaces que absorben prosa. |
+| `REG-18` | Solape de texto SVG | `COD-08` | Inspeccionar títulos, leyendas y etiquetas en tamaños aplicables. |
+| `REG-19` | Gráfico dinámico ilegible en oscuro | `COD-04`, `COD-08` | Alternar modos y comprobar contraste y texto. |
+| `REG-20` | Diferencia de peso ES/EN injustificada | `COD-06`, `CNT-05` | Comparar bytes y secciones, SVG, CSS y JS; justificar diferencias. |
+| `REG-21` | Colores incoherentes en indicadores | `COD-04` | Contrastar indicadores con títulos y plantilla. |
+| `REG-22` | IDs SVG colisionantes | `COD-05` | Verificar IDs únicos en DOM y destinos de referencias. |
+| `REG-23` | Metadatos Open Graph duplicados | `COD-05`, `COD-07` | Inspeccionar head inicial y DOM; evitar duplicados conflictivos. |
+| `REG-24` | Portada directa en `/` (`Tema V9.0.96`, `2026-11-26`): *skip-link* `#main-wrapper` oculto en `/` y JSON-LD `WebSite` en XML | `COD-03`, `COD-04`, `COD-07` | Verificar en `/` y `/?m=1` (`1280×900` y `375×812`, claro/oscuro) que `a.nauscopio-skip-link` apunta a `#nauscopio-home` (`tabindex="-1"`), `JSON.parse()` valida `WebSite`, `0` overflow y `#main-wrapper` intacto en `/p/portada.html`. |
+| `REG-25` | Prevención de divulgación accidental de secretos, datos privados y embargos (prueba preventiva, no incidente histórico confirmado). | `GOV-04`, `GOV-10`, `OPS-17` | Revisar localmente fuente completa sin filtrar, DOM, comentarios, metadatos, anexos, imágenes originales, archivos descargables y espejos; comprobar que no contienen datos no autorizados ni contenido embargado. Validar falsos positivos (p. ej. SHA públicos), registrar cobertura y evidencias saneadas; no publicar con comprobación esencial pendiente. Tras publicación autorizada, repetir sobre recursos efectivamente públicos. |

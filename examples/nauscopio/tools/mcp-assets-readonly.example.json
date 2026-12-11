@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "nauscopio-assets-readonly": {
+      "command": "cmd.exe",
+      "args": [
+        "/d",
+        "/c",
+        "npx.cmd",
+        "--yes",
+        "@modelcontextprotocol/server-filesystem@2.4.1",
+        "--read-only",
+        "--confine-roots",
+        "C:/RUTA/AL/PROYECTO/assets"
+      ]
+    }
+  }
+}
