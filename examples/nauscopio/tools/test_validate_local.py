@@ -412,5 +412,97 @@ class ValidateLocalTests(unittest.TestCase):
             self.assertNotIn("RecursionError", buf.getvalue())
 
 
+    def test_privacy_decoded_and_other_windows_roots(self):
+        cases = [
+            r'<p>D:\Workspace\demo-fixture\private.html</p>',
+            r'<p>&#67;:\Users\demo-fixture\private.html</p>',
+            r'<p>D:\Workspace\example\private.html</p>',
+            '<svg xmlns="http://www.w3.org/2000/svg"><desc>/home/demo-fixture/private/a.html</desc></svg>',
+        ]
+        for i, content in enumerate(cases):
+            name = f"fixture-{i}.svg" if i == 3 else f"fixture-{i}.html"
+            findings = self._write_and_validate(name, content)
+            self.assertTrue(any("GOV-10" in f for f in findings), name)
+            self.assertNotIn("demo-fixture", str(findings))
+        self.assertEqual(self._write_and_validate(
+            "placeholder.html", r'<p>C:\RUTA\AL\PROYECTO\assets</p>'
+        ), [])
+
+    def test_privacy_svg_utf16_and_xml_entities(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "fixture.svg"
+            for encoding in ("utf-16", "utf-16-le", "utf-16-be"):
+                p.write_bytes(('<svg xmlns="http://www.w3.org/2000/svg">'
+                               '<desc>/home/demo-fixture/private/a.html</desc></svg>').encode(encoding))
+                findings = validate(p)
+                self.assertTrue(any("GOV-10" in f for f in findings), encoding)
+                self.assertNotIn("demo-fixture", str(findings))
+            p.write_text('<svg xmlns="http://www.w3.org/2000/svg">'
+                         '<desc>&#47;home/demo-fixture/private/a.html</desc></svg>', encoding="utf-8")
+            self.assertTrue(any("GOV-10" in f for f in validate(p)))
+
+    def test_preload_and_svg_asset_urls(self):
+        host = "https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets"
+        good = host + "@" + "a" * 40 + "/x.png"
+        bad = host + "/y.png"
+        for value, count in [(good + " 1x, " + bad + " 2x", 1),
+                             (bad + " 1x, " + bad + " 2x", 2),
+                             ("x.png 1x, " + bad + " 2x", 1)]:
+            findings = self._write_and_validate("preload.html",
+                f'<link rel="preload" as="image" imagesrcset="{value}">')
+            self.assertEqual(sum("GOV-04" in f for f in findings), count)
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg"><image href="{bad}"/></svg>'
+        self.assertTrue(any("GOV-04" in f for f in self._write_and_validate("asset.svg", svg)))
+
+    def test_duplicate_attributes_scalar_jsonld_svg_aria(self):
+        for name, content, expected in (
+            ("dup.html", '<div id="a" id="b"></div>', "atributos HTML duplicados"),
+            ("scalar.html", '<script type="application/ld+json">42</script>', "raíz JSON-LD"),
+            ("null.html", '<script type="application/ld+json">null</script>', "raíz JSON-LD"),
+            ("aria.svg", '<svg xmlns="http://www.w3.org/2000/svg" aria-controls="missing"/>', "referencia SVG sin destino"),
+        ):
+            self.assertTrue(any(expected in f for f in self._write_and_validate(name, content)), name)
+
+
+    def test_strict_base_detects_partial_block_loss(self):
+        with tempfile.TemporaryDirectory() as td:
+            before, after = Path(td)/"base.html", Path(td)/"candidate.html"
+            before.write_text('<p id="a"></p><script>let a=1;</script><script>let b=2;</script>'
+                              '<style>p{color:red}</style><style>a{color:blue}</style>', encoding="utf-8")
+            after.write_text('<p id="a"></p><script>let a=1;</script><style>p{color:red}</style>', encoding="utf-8")
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(main([str(after), "--base", str(before)]), 0)
+                self.assertEqual(main([str(after), "--base", str(before), "--strict-base"]), 1)
+                self.assertEqual(main([str(after), "--strict-base"]), 2)
+            findings = compare_base(after, before, strict=True)
+            self.assertEqual(sum("reducción de bloques" in f for f in findings), 2)
+
+
+    def test_jsonld_list_root_and_unc_privacy(self):
+        for payload in ("[42]", '[{"@type":"Article"}, null]', '["text"]'):
+            findings = self._write_and_validate("list.html", f'<script type="application/ld+json">{payload}</script>')
+            self.assertTrue(any("raíz JSON-LD contiene elementos no objeto" in f for f in findings), payload)
+        self.assertEqual(self._write_and_validate("list.html",
+            '<script type="application/ld+json">[{"@type":"Article"}]</script>'), [])
+        for path in (r'\\fixture-server\share\private.html',
+                     r'&#92;&#92;fixture-server\share\private.html',
+                     'file://fixture-server/share/private.html'):
+            findings = self._write_and_validate("unc.html", f"<p>{path}</p>")
+            self.assertTrue(any("GOV-10" in f for f in findings))
+            self.assertNotIn("fixture-server", str(findings))
+
+    def test_xml_declaration_decoded_before_checking(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td)/"test.xml"
+            good = '<?xml version="1.0" encoding="UTF-16"?><root/>'
+            p.write_bytes(good.encode("utf-16"))
+            self.assertEqual(validate(p), [])
+            p.write_bytes(("\n" + good).encode("utf-16"))
+            with self.assertRaises(vl.ElementTree.ParseError):
+                validate(p)
+            p.write_text("<root/>", encoding="utf-8")
+            self.assertTrue(any("REG-09" in f for f in validate(p)))
+
+
 if __name__ == "__main__":
     unittest.main()

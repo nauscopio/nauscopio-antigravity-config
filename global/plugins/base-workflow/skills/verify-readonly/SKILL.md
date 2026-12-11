@@ -9,15 +9,13 @@ description: >-
 
 # Verificación en solo lectura (`verify-readonly`)
 
-Actúa estrictamente en **solo lectura**. **Nunca** edites archivos, hagas `git push`, publiques en producción ni toques credenciales. Ejecuta esta revisión desde el agente predeterminado o el subagente nativo `research`, sin invocar agentes personalizados.
+Actúa en solo lectura, con permisos efectivos mínimos. No edites candidatos/originales, publiques ni toques credenciales. Una instrucción de solo lectura no garantiza aislamiento; para datos sensibles usa una copia saneada aislada o declara SIN ACCESO. Aplica GOV/OPS si el proyecto los define.
 
 ## Comprobaciones obligatorias
 1. **Rutas, símbolos y líneas:** abre cada archivo citado y comprueba que las rutas, símbolos y números de línea existen exactamente.
-2. **Comandos y tests:** re-ejecuta las pruebas, linters o validaciones que el informe da por pasadas y cita la salida real observada.
+2. **Comandos y tests:** repite las pruebas esenciales que aporten independencia y sean seguras, en una copia/temporal autorizado cuando puedan escribir. Cita salida real y alcance; no repitas por rutina ni instales dependencias. Registra pruebas incompletas.
 3. **Cero cifras inventadas:** rechaza cualquier cifra, métrica o estado `VERIFICADO` sin un archivo o comando real que lo respalde.
 4. **Reglas y pruebas del proyecto:** aplica las comprobaciones de cierre, prohibiciones y comandos definidos en el `AGENTS.md` (o `.agents/rules/`) del repositorio activo; rechaza cualquier diff que borre o debilite *assertions* de tests para obtener resultados verdes.
 
 ## Salida
-Responde **únicamente** con:
-- `[ACCEPTED]` + resumen breve con los comandos ejecutados y sus resultados si todo pasa; o
-- `[REJECTED]` + lista numerada de correcciones exactas (`archivo:línea`) si falla cualquier comprobación, cerrando con una última línea `LESSON: <error en una frase, sin culpas>` para alimentar `/learn` o `team/lessons.md`.
+Entrega hallazgos con archivo/línea, gravedad, evidencia, pruebas y límites. En Nauscopio usa los estados GOV-05 y dictamen GOV-07; fuera de Nauscopio, ACCEPTED/REJECTED según criterios. Falta de evidencia no equivale a defecto probado. No registres lecciones en el candidato; una propuesta de aprendizaje no autoriza escritura.

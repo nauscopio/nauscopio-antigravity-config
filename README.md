@@ -18,7 +18,7 @@ nauscopio-antigravity-config/
 │   ├── README.md                   # Inventario y activos externos fijados por SHA
 │   ├── Directivas y perfiles Gemini web
 │   ├── docs/                       # Regresiones, generador del portable y plantilla
-│   └── tools/                      # Validadores, auditor, tests y MCP de ejemplo
+│   └── tools/                      # Validadores, auditor, sincronización, tests y MCP de ejemplo
 ├── profiles/
 │   ├── chatgpt/                    # Personal R2, proyecto R9, portable R5
 │   └── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R6 + 4 referencias, tools
@@ -28,10 +28,10 @@ nauscopio-antigravity-config/
 
 ### Árbol completo de archivos
 
-Inventario de los **70 archivos versionados** de la edición pública del 11-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común: no son tres instalaciones autónomas ni tres fuentes normativas independientes.
+Inventario de los **75 archivos versionados** de la edición pública del 11-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común: no son tres instalaciones autónomas ni tres fuentes normativas independientes.
 
 <details>
-<summary>Ver el inventario completo de Antigravity, ChatGPT y Chat On Steroids (70 archivos)</summary>
+<summary>Ver el inventario completo de Antigravity, ChatGPT y Chat On Steroids (75 archivos)</summary>
 
 ```text
 nauscopio-antigravity-config/
@@ -68,6 +68,8 @@ nauscopio-antigravity-config/
 │       ├── chatgpt-second-opinion/
 │       │   └── SKILL.md  # Contraste mediante Codex CLI en solo lectura
 │       ├── gemini-frontend-design/
+│       │   ├── LICENSE  # Licencia Apache-2.0 del material redistribuido
+│       │   ├── PROVENANCE.md  # Origen, versión y huella de la skill Google
 │       │   └── SKILL.md  # Skill oficial Google V1.0.0, Apache-2.0
 │       └── swarm-protocol/
 │           └── SKILL.md  # Coordinación adaptativa para /swarm explícito
@@ -110,13 +112,16 @@ nauscopio-antigravity-config/
 │       │   └── regresiones.md  # Registro de regresiones, incluido REG-25
 │       └── tools/
 │           ├── audit_nauscopio.py  # Auditor HTTP, HTML, SEO y catálogos
+│           ├── check_config_sync.py  # Comprobador de portables, espejos e inventario público
 │           ├── check_design_tokens.py  # Verificador de tokens, huellas y espejos
-│           ├── mcp-assets-readonly.example.json  # Ejemplo MCP para activos de solo lectura
+│           ├── mcp-assets-readonly.example.json  # Plantilla MCP filesystem 2.4.3, lectura confinada
 │           ├── README.md  # Guía de herramientas y límites de validación
 │           ├── requirements.txt  # Playwright 1.65.2, dependencia opcional
-│           ├── test_audit_nauscopio.py  # Pruebas unitarias del auditor sin red
+│           ├── test_audit_nauscopio.py  # 18 pruebas offline del auditor
+│           ├── test_check_config_sync.py  # Regresiones del comprobador de sincronización
 │           ├── test_check_design_tokens.py  # 21 pruebas del verificador de diseño
-│           ├── test_validate_local.py  # Pruebas unitarias del motor maestro
+│           ├── test_stop_check.py  # Pruebas offline del hook Stop en proyectos ficticios
+│           ├── test_validate_local.py  # 33 pruebas unitarias del motor maestro
 │           └── validate_local.py  # Motor maestro HTML/XML/SVG, JS y cotejos
 └── profiles/
     ├── README.md  # Elección de plataforma y recursos comunes
@@ -135,7 +140,7 @@ nauscopio-antigravity-config/
     │   │               └── validacion-y-evidencias.md  # Comandos, estados y registro de pruebas
     │   └── tools/
     │       ├── README.md  # Guía del adaptador y origen del motor
-    │       ├── test_validate_local.py  # Pruebas CoS y batería del maestro (60 en total)
+    │       ├── test_validate_local.py  # Pruebas CoS y batería del maestro (67 en total en esta revisión)
     │       └── validate_local.py  # Lanzador CoS del motor compartido
     └── chatgpt/  # Perfil ChatGPT
         ├── Directivas-portables-R5.md  # Portable R5, idéntico al R3 común
@@ -180,7 +185,7 @@ python -B examples/nauscopio/tools/validate_local.py global/plugins/base-workflo
 
 # Desde examples/nauscopio/: ejecutar la batería unitaria autónoma del validador
 cd examples/nauscopio
-python -B -m unittest tools/test_validate_local.py -v
+python -B -m unittest -v tools/test_validate_local.py tools/test_audit_nauscopio.py tools/test_stop_check.py tools/test_check_config_sync.py
 ```
 
 Para CoS, desde la raíz del repositorio:
@@ -192,7 +197,11 @@ python -B -m unittest -b -v tools/test_validate_local.py
 
 El adaptador público utiliza el motor compartido; en una instalación separada consulta `NAUSCOPIO_MASTER`. El comprobador de diseño exige las cuatro fuentes CSS/JS verificadas, **no incluidas** en este repositorio: [descargas fijadas por commit](examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan). No se acredita la carga automática de las skills ni el funcionamiento de una instalación por haber descargado los archivos.
 
-Códigos de salida de `validate_local.py`: `0` = limpio, `1` = hallazgos en `stderr` con código de regla, `2` = archivo o dependencia no disponible (`SIN ACCESO`).
+Códigos de salida: 0 sin defectos en los controles solicitados; 1 hallazgos o defectos comprobados según herramienta; 2 comprobación esencial incompleta o invocación incorrecta. Ver [herramientas y alcance](examples/nauscopio/tools/README.md). Para el inventario público de un clon Git, ejecutar python -B examples/nauscopio/tools/check_config_sync.py --public . desde la raíz.
+
+## Material de terceros
+
+La skill Google Gemini se redistribuye con su [licencia Apache-2.0](global/skills/gemini-frontend-design/LICENSE) y [procedencia fijada por commit](global/skills/gemini-frontend-design/PROVENANCE.md). No se asigna automáticamente esa licencia al conjunto de archivos propios.
 
 ## Seguridad
 

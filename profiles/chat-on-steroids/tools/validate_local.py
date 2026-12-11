@@ -19,8 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUNDLED_MASTER = ROOT.parent.parent / "examples" / "nauscopio" / "tools"
 BACKUP = ROOT / "docs" / "candidatos"
 SNAPSHOT = {
-    "validate_local.py": "1a6bf4622f5392ee6c5a979e825e9cb67f23e433fcba6ab51f7cce87b4dbb1fe",
-    "test_validate_local.py": "3bed5e24171be535e44c4c48f87e8338cd1da2199e4869093b263464a8510c77",
+    "validate_local.py": "0c8362d9b696dacb10717b7c4e50365e3bb9674bca199fbad1303fc2e2b75e90",
+    "test_validate_local.py": "83a8e86635fd546074b9e7c3a9589977fdcc8875bdbea0e0e51c4823cbe1078d",
 }
 
 
@@ -171,6 +171,8 @@ class AssetURLs(HTMLParser):
 
 
 def extra_urls(path):
+    if getattr(master, "COMPOUND_ASSET_URLS_V2", False):
+        return []
     if path.suffix.lower() == ".xml" and callable(getattr(master, "check_jsdelivr_url", None)):
         findings = []
         for node in ElementTree.parse(path).iter():
@@ -237,12 +239,16 @@ def compare_pair(path_a, path_b, *, check_js=False, notes=None):
     return fa, fb, _pair_findings(path_a, ma, path_b, mb, notes)
 
 
-def compare_base(current, base, *, current_incomplete=None, current_meta=None):
+def compare_base(current, base, *, current_incomplete=None, current_meta=None, strict=False):
     # El motor a8ad425 ya incluye los hallazgos de la base. La revisión
     # anterior aún puede usarse si se selecciona expresamente su proyecto.
     legacy = master.source_sha256 == "97a1f469bf84d2c364e2a174e966a90cb919fcfb046f156b4d96a1bcc0d3b835"
     more = validate(base) if legacy else extra_urls(base)
-    results = master.compare_base(current, base)
+    if strict and not getattr(master, "STRICT_BASE_V1", False):
+        results = master.compare_base(current, base)
+        results.append("SIN ACCESO: el motor no admite --strict-base")
+    else:
+        results = master.compare_base(current, base, strict=True) if strict else master.compare_base(current, base)
     if current_meta is None:
         _, current_meta = _edition(current, False, None)
     if current_incomplete is None:
@@ -295,7 +301,11 @@ def main(argv=None):
     parser.add_argument("--check-js", action="store_true", help="Sintaxis de JS embebido en HTML con Node.js")
     parser.add_argument("--pair", type=Path, help="Otra edición lingüística en HTML")
     parser.add_argument("--base", type=Path, help="HTML anterior del mismo idioma para detectar pérdidas")
+    parser.add_argument("--strict-base", action="store_true", help="Con --base, exigir también no reducir el número de bloques JS/style")
     args = parser.parse_args(argv)
+    if args.strict_base and not args.base:
+        print("--strict-base requiere --base.", file=sys.stderr)
+        return 2
     paths = args.files + [p for p in [args.pair, args.base] if p]
     if any(p.suffix.lower() not in (".html", ".htm", ".xml", ".svg") for p in paths):
         print("Formatos admitidos: HTML, XML y SVG.", file=sys.stderr)
@@ -349,7 +359,7 @@ def main(argv=None):
             report("CONSERVACIÓN", ["SIN ACCESO: no se pudo analizar el candidato"])
         elif args.base:
             try:
-                report("CONSERVACIÓN", compare_base(path, args.base, current_meta=current))
+                report("CONSERVACIÓN", compare_base(path, args.base, current_meta=current, strict=args.strict_base))
             except input_errors as error:
                 report("CONSERVACIÓN", [problem(error, args.base)])
     for note in notes:

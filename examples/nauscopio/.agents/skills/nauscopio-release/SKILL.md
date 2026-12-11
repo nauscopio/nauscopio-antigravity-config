@@ -40,15 +40,15 @@ Usa **Chrome DevTools** sobre el candidato local (nunca atribuyas resultados del
    - Enlace *Saltar al contenido* (`initSkipLink`), apertura de anexos por `#hash` codificado (`REG-12`), calculadoras sin cabecera vacía ni `Zmin > Znom` oculto (`REG-11`), apertura única de lightbox con cierre `X`/`Escape` y foco restaurado (`REG-16`).
 
 ## Fase 3 — Compuerta de autorización y publicación (`GOV-04`, `GOV-06`)
-**Detente y pide autorización explícita** antes de hacer `git push`, abrir PR en `nauscopio/nauscopio-assets` o modificar Blogger.
-Cuando el usuario autorice:
-1. Confirma el commit SHA completo con `git rev-parse HEAD`.
-2. Verifica descarga íntegra en `https://cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets@<SHA_COMPLETO>/...` con `HTTP 200` y contenido esperado (nunca `@main` ni `@latest`).
+Comprueba autorización explícita para la acción y destino (push, PR, Blogger); reutiliza la ya concedida sin ampliarla. Si falta, entrega el candidato y no publiques.
+Cuando la acción esté autorizada:
+1. Confirma repositorio de activos, remoto autorizado y SHA completo; coteja que el commit realmente está publicado en el destino. Un HEAD local no acredita publicación.
+2. Verifica descarga íntegra del activo fijado por SHA completo en jsDelivr (nunca @main/latest), tipo esperado y huella SHA-256 de los bytes. HTTP 304 solo vale en consulta condicional con copia previamente verificada disponible.
 3. Entrega el diff exacto a aplicar en `Tema → Editar HTML` de Blogger.
 
 ## Fase 4 — Validación posterior en Blogger real (separada de Fase 2)
 Tras confirmar la publicación en Blogger:
-1. Verifica en URLs públicas reales de `https://nauscopio.blogspot.com/` (raíz `/` y páginas `/p/...` afectadas) que el DOM sirve el nuevo SHA. Cuando aplique a activos jsDelivr, ejecuta `python tools/audit_nauscopio.py --verify-sha <SHA_COMPLETO> --verify-asset <activo>` para comprobar automáticamente que las páginas sirven el SHA exacto y que el CDN devuelve `HTTP 200`.
+1. Verifica en URLs públicas reales de `https://nauscopio.blogspot.com/` (raíz `/` y páginas `/p/...` afectadas) que el DOM sirve el nuevo SHA. Cuando aplique a activos jsDelivr, usa el auditor con --verify-sha, --verify-asset, --verify-digest RUTA=SHA256 y --verify-page URL para cada página exigida de la muestra. Consulta tools/README.md. Comprueba referencia HTML, bytes del CDN y por separado el DOM realmente servido; no presupongas que todas las páginas cargan todos los activos.
 2. Repite en **Chrome DevTools** las comprobaciones pertinentes de Fase 2 sobre Blogger real (especialmente `REG-05` por `<b:skin>` y `REG-09` en `/`).
 3. Si falta acceso a alguna comprobación, márcala como `SIN ACCESO` o `NO EJECUTADO`; nunca la des por válida.
 

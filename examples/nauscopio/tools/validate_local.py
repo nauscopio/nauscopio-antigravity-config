@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from html.parser import HTMLParser
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -54,7 +55,7 @@ def sanitize_findings(findings):
     for item in findings:
         if item.startswith("GOV-10: posible ruta local privada"):
             cleaned.append("GOV-10: posible ruta local privada (valor omitido)")
-        elif PRIVATE_PATH.search(item):
+        elif private_path_present(item):
             code = item.partition(":")[0]
             prefix = code if re.fullmatch(r"[A-Z]+-\d+", code) else "GOV-10"
             cleaned.append(f"{prefix}: dato con ruta privada omitido")
@@ -84,17 +85,32 @@ def check_jsdelivr_url(url, findings, *, label=None):
             findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres{suffix}")
 
 
+COMPOUND_ASSET_URLS_V2 = True
+STRICT_BASE_V1 = True
+
+
 def _extract_attr_urls(attr_name, attr_val):
     ns, _, local = attr_name.rpartition("}")
     local_low = local.lower()
     if local_low == "style":
         return [m.group(1) or m.group(2) or m.group(3) for m in CSS_URL_FUNC.finditer(attr_val)]
-    if local_low == "srcset":
+    if local_low in ("srcset", "imagesrcset"):
+        # A URL can contain commas (data URI, query). A comma at the end of
+        # its token or after a descriptor terminates a candidate.
         urls = []
-        for part in attr_val.split(","):
-            tokens = part.strip().split()
-            if tokens:
-                urls.append(tokens[0])
+        position = 0
+        while position < len(attr_val):
+            match = re.compile(r"[^\s,]\S*").search(attr_val, position)
+            if not match:
+                break
+            url = match.group()
+            urls.append(url.rstrip(","))
+            position = match.end()
+            if not url.endswith(","):
+                comma = attr_val.find(",", position)
+                if comma < 0:
+                    break
+                position = comma + 1
         return urls
     if local_low.startswith("expr:") or "expr" in ns.lower():
         urls = []
@@ -127,9 +143,43 @@ def check_jsdelivr(text, findings):
             findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres ({match.group(0).strip()})")
 
 
+# Match absolute drive paths beyond Users, excluding documented placeholders.
+ABSOLUTE_WINDOWS_PATH = re.compile(
+    r"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]+)(?!<|&lt;|RUTA(?:[\\/]|$)|ruta(?:[\\/]|$))"
+    r"""[^ \t\r\n"'<>]+""", re.IGNORECASE
+)
+
+
+# UNC paths and file URLs are local references, not ordinary HTTPS URLs.
+NETWORK_LOCAL_PATH = re.compile(
+    r"""(?<![A-Za-z0-9_\\])\\{2,}[^\\/\s"'<>\x60]+[\\/]+[^\\/\s"'<>\x60]+"""
+    r"""|(?<![A-Za-z0-9_])file://[^\s"'<>\x60]+""", re.IGNORECASE
+)
+
+
+def private_path_present(text):
+    decoded = unescape(text)
+    # The original Users pattern has explicit placeholder exemptions. Preserve them.
+    for value in (text, decoded):
+        if PRIVATE_PATH.search(value) or NETWORK_LOCAL_PATH.search(value):
+            return True
+        for match in ABSOLUTE_WINDOWS_PATH.finditer(value):
+            candidate = match.group()
+            tail = re.sub(r"^[A-Za-z]:[\\/]+", "", candidate)
+            if re.match(r"Users[\\/]+", tail, re.I):
+                # Respect the intentional Users placeholder exemptions above.
+                continue
+            if re.match(r"(?:ruta|path|example|ejemplo|placeholder)(?:[\\/]|$)", tail, re.I):
+                continue
+            return True
+    return False
+
+
 def check_private_paths(text, findings):
-    if PRIVATE_PATH.search(text):
-        findings.append("GOV-10: posible ruta local privada (valor omitido)")
+    if private_path_present(text):
+        marker = "GOV-10: posible ruta local privada (valor omitido)"
+        if marker not in findings:
+            findings.append(marker)
 
 
 def css_delimiters(code):
@@ -224,7 +274,7 @@ class SvgChecks:
         for name, value in attrs.items():
             if name in ("href", "xlink:href", XLINK_HREF) and value.startswith("#"):
                 self.references.add(value[1:])
-            if name in ("aria-labelledby", "aria-describedby"):
+            if name in ("aria-labelledby", "aria-describedby", "aria-controls"):
                 self.references.update(value.split())
             self.references.update(FRAGMENT_URL.findall(value))
 
@@ -277,6 +327,8 @@ class HtmlChecksParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attr_map = {key.lower(): (value or "") for key, value in attrs}
         line = self.getpos()[0]
+        if len(attr_map) != len(attrs):
+            self.checks.findings.append(f"COD-03: atributos HTML duplicados en <{tag}> (L{line})")
 
         if tag == "html" and attr_map.get("lang"):
             self._add_html_lang(attr_map["lang"])
@@ -382,8 +434,13 @@ class HtmlChecksParser(HTMLParser):
                 else:
                     try:
                         obj = json.loads(raw, parse_constant=_reject_json_constant)
-                        self.json_ld_objects.append(obj)
-                        _collect_article_meta(obj, self.json_ld_languages, self.versions, self.checks.findings)
+                        if not isinstance(obj, (dict, list)):
+                            self.checks.findings.append(f"COD-07: raíz JSON-LD no es un objeto ni lista de objetos (L{self.script_line})")
+                        else:
+                            self.json_ld_objects.append(obj)
+                            _collect_article_meta(obj, self.json_ld_languages, self.versions, self.checks.findings)
+                            if isinstance(obj, list) and any(not isinstance(node, dict) for node in obj):
+                                self.checks.findings.append(f"COD-07: raíz JSON-LD contiene elementos no objeto (L{self.script_line})")
                     except RecursionError:
                         self.json_ld_incomplete = True
                         self.checks.findings.append(
@@ -577,7 +634,7 @@ def compare_pair(path_a, path_b, *, check_js=False, notes=None):
     return findings_a, findings_b, _diff_pair_meta(path_a.name, meta_a, path_b.name, meta_b)
 
 
-def compare_base(current_path, base_path):
+def compare_base(current_path, base_path, *, strict=False):
     """Detecta pérdidas de IDs, scripts, estilos o cambio de idioma respecto a una base previa."""
     try:
         if current_path.resolve() == base_path.resolve():
@@ -606,6 +663,10 @@ def compare_base(current_path, base_path):
         findings.append("COD-03: desapareció todo el JavaScript embebido de la base")
     if base["style_count"] and not current["style_count"]:
         findings.append("COD-03: desaparecieron todos los bloques <style> de la base")
+    if strict:
+        for key, label in (("inline_js_count", "JavaScript embebido"), ("style_count", "style")):
+            if 0 < current[key] < base[key]:
+                findings.append(f"COD-03: reducción de bloques {label} respecto a la base ({base[key]} → {current[key]})")
     return sanitize_findings(findings)
 
 
@@ -619,8 +680,27 @@ def validate(path, *, check_js=False, notes=None):
     checks = SvgChecks()
     if suffix in (".xml", ".svg"):
         data = path.read_bytes()
-        text = data.decode("utf-8-sig", errors="replace")
-        if suffix == ".xml" and not re.match(rb"<\?xml\s", data):
+        # ElementTree parses XML's declared encoding; decode the source as well
+        # so comments and other non-DOM material are not silently skipped.
+        encoding = "utf-8-sig"
+        if data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+            encoding = "utf-32"
+        elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            encoding = "utf-16"
+        elif data.startswith(b"\x00<"):
+            encoding = "utf-16-be"
+        elif data.startswith(b"<\x00"):
+            encoding = "utf-16-le"
+        else:
+            declared = re.match(rb'<\?xml[^>]*\bencoding\s*=\s*["\']([A-Za-z0-9_.-]+)["\']', data[:512])
+            if declared:
+                encoding = declared.group(1).decode("ascii")
+        try:
+            text = data.decode(encoding)
+        except (UnicodeError, LookupError):
+            checks.findings.append("COD-03: codificación XML o SVG inválida o desconocida")
+            return checks.results()
+        if suffix == ".xml" and not re.match(r"<\?xml\s", text):
             checks.findings.append("REG-09: la declaración XML debe abrir la primera línea")
         check_private_paths(text, checks.findings)
         try:
@@ -643,14 +723,15 @@ def inspect_xml(element, checks, in_svg=False, is_xml=False):
         tag = elem.tag.rsplit("}", 1)[-1]
         cur_svg = cur_svg or tag == "svg"
         checks.inspect(tag, elem.attrib, cur_svg)
-        if is_xml:
-            for attr_name, attr_val in elem.attrib.items():
-                if "cdn.jsdelivr.net" in attr_val.lower():
-                    _check_attr_jsdelivr(tag, attr_name, attr_val, checks.findings)
-            if elem.text and "cdn.jsdelivr.net" in elem.text.lower():
-                check_jsdelivr(elem.text, checks.findings)
-            if elem.tail and "cdn.jsdelivr.net" in elem.tail.lower():
-                check_jsdelivr(elem.tail, checks.findings)
+        for attr_name, attr_val in elem.attrib.items():
+            if "cdn.jsdelivr.net" in attr_val.lower():
+                _check_attr_jsdelivr(tag, attr_name, attr_val, checks.findings)
+            check_private_paths(attr_val, checks.findings)
+        for value in (elem.text, elem.tail):
+            if value:
+                check_private_paths(value, checks.findings)
+                if "cdn.jsdelivr.net" in value.lower():
+                    check_jsdelivr(value, checks.findings)
         if is_xml and tag == "script" and elem.text:
             cleaned = URL_SCHEME.sub("", elem.text)
             if XML_LINE_COMMENT.search(cleaned):
@@ -665,7 +746,11 @@ def main(argv=None):
     parser.add_argument("--check-js", action="store_true", help="Comprueba sintaxis de <script> embebidos con node --check")
     parser.add_argument("--pair", type=Path, help="Archivo HTML hermano (p. ej. edición EN) para comprobar paridad estructural")
     parser.add_argument("--base", type=Path, help="Archivo HTML anterior del mismo idioma para detectar pérdidas")
+    parser.add_argument("--strict-base", action="store_true", help="Con --base, exigir también no reducir el número de bloques JS/style")
     args = parser.parse_args(argv)
+    if args.strict_base and not args.base:
+        print("--strict-base requiere --base.", file=sys.stderr)
+        return 2
 
     all_paths = args.files + [p for p in (args.pair, args.base) if p]
     if any(p.suffix.lower() not in (".html", ".htm", ".xml", ".svg") for p in all_paths):
@@ -716,8 +801,8 @@ def main(argv=None):
 
         if args.base:
             try:
-                fb = compare_base(path, args.base)
-                report(f"CONSERVACIÓN ({path.name} vs {args.base.name})", fb, "sin pérdidas respecto a la base")
+                fb = compare_base(path, args.base, strict=args.strict_base)
+                report(f"CONSERVACIÓN ({path.name} vs {args.base.name})", fb, "sin pérdidas detectadas en los controles solicitados")
             except OSError as error:
                 report("CONSERVACIÓN", [f"SIN ACCESO: {type(error).__name__}"], "")
             except (ValueError, LookupError) as error:

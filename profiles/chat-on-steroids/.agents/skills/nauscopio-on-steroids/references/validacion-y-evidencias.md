@@ -13,7 +13,7 @@ python tools/validate_local.py informe-en.html --base base-en.html
 En PowerShell, consultar `$LASTEXITCODE` después de cada orden. El segundo ejemplo comprueba el JavaScript de ambos idiomas. Añadir `--check-js` al tercero si se ejecuta por separado, si cambió el archivo inglés o si quedó pendiente esa prueba.
 
 - Usar `--pair` para cotejar identificadores, recuentos de SVG y bloques JSON-LD, fuentes de imágenes, idiomas y versiones declaradas. Revisar aparte la equivalencia de textos, cifras y gráficos según TRA-01 a TRA-06.
-- Usar `--base` con una edición anterior distinta y del mismo idioma. Revisar los identificadores perdidos, la desaparición total de scripts incrustados o bloques de estilo y los cambios o pérdidas del idioma. Comparar cada idioma con su propia base.
+- Usar `--base` con una edición anterior distinta y del mismo idioma. Revisar los identificadores perdidos, la desaparición total de scripts incrustados o bloques de estilo y los cambios o pérdidas del idioma. Comparar cada idioma con su propia base. Añadir --strict-base si se exige mantener el número de bloques JavaScript/estilo; revisar cualquier consolidación legítima. El recuento no acredita identidad literal ni comportamiento equivalente.
 - Usar `--check-js` para comprobar con Node.js la sintaxis del JavaScript incrustado. No se ejecuta el código del candidato ni se descargan recursos. Distinguir un error de sintaxis de la falta de Node y de un documento sin bloques aplicables.
 
 Registrar objeto, versión, archivos de entrada, comando, origen y SHA-256 del motor, salida, diagnósticos, código de salida real y límites. Omitir rutas privadas y datos sensibles al compartir las evidencias. Mantener el resultado original al clasificar las coincidencias documentales.

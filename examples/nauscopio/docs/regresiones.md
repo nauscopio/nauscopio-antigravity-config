@@ -36,3 +36,14 @@ Los siguientes casos derivan de la auditoría conversacional de V11.1. Se mantie
 | `REG-23` | Metadatos Open Graph duplicados | `COD-05`, `COD-07` | Inspeccionar head inicial y DOM; evitar duplicados conflictivos. |
 | `REG-24` | Portada directa en `/` (`Tema V9.0.96`, `2026-11-26`): *skip-link* `#main-wrapper` oculto en `/` y JSON-LD `WebSite` en XML | `COD-03`, `COD-04`, `COD-07` | Verificar en `/` y `/?m=1` (`1280×900` y `375×812`, claro/oscuro) que `a.nauscopio-skip-link` apunta a `#nauscopio-home` (`tabindex="-1"`), `JSON.parse()` valida `WebSite`, `0` overflow y `#main-wrapper` intacto en `/p/portada.html`. |
 | `REG-25` | Prevención de divulgación accidental de secretos, datos privados y embargos (prueba preventiva, no incidente histórico confirmado). | `GOV-04`, `GOV-10`, `OPS-17` | Revisar localmente fuente completa sin filtrar, DOM, comentarios, metadatos, anexos, imágenes originales, archivos descargables y espejos; comprobar que no contienen datos no autorizados ni contenido embargado. Validar falsos positivos (p. ej. SHA públicos), registrar cobertura y evidencias saneadas; no publicar con comprobación esencial pendiente. Tras publicación autorizada, repetir sobre recursos efectivamente públicos. |
+
+## Regresiones reproducidas en configuración (11-12-2026)
+
+| ID | Fallo demostrado en la base f9673df | Criterio de aceptación |
+| --- | --- | --- |
+| REG-26 | Auditor HTTP devolvía 0 con NO APTO; fase esencial incompleta no distinguida. | Pruebas offline: salida 1 si defecto; 2 si esencial incompleta; 0 solo en alcance exigido sin hallazgos; conservar informe. |
+| REG-27 | Hook Stop omitía test de diseño y no distinguía límite de reintentos. | Pruebas temporales con suite fallida, suite ausente, raíz anidada y límite; impedir aceptación silenciosa. |
+| REG-28 | REG-25 omitía rutas absolutas Windows fuera de Users, entidades, UNC/file: y SVG UTF-16. | Fixtures ficticios detectados sin reproducir valores; conservar ejemplos públicos permitidos. No es garantía universal de privacidad. |
+| REG-29 | Motor maestro no cubría todos los candidatos imagesrcset; SVG omitía CDN/ARIA; JSON-LD escalar o lista raíz con elementos escalares, y atributos duplicados. | Motor y CoS detectan los casos, sin duplicar diagnósticos; conservar pruebas históricas de profundidad. |
+| REG-30 | Auditor aceptaba robots incompleto, fechas imposibles y cuerpo CDN no comprobado. | Pruebas offline de requisitos explícitos, fechas reales, tipo y huella esperados y cobertura de páginas solicitadas; no afirmar orfandad sin acceso a los índices/portadas configurados. |
+| REG-31 | Conservación básica no detectaba la reducción parcial de bloques JS/style. | Con --base --strict-base, detectar reducciones de recuento; conservar comportamiento por defecto y declarar consolidaciones legítimas. No equivale a identidad literal ni funcional. |

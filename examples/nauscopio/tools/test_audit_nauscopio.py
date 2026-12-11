@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import sys
+import hashlib
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
@@ -206,11 +210,14 @@ class AuditNauscopioTests(unittest.TestCase):
         url = "https://nauscopio.blogspot.com/p/test-es.html"
         page = aud.analyze_page_html(url, make_valid_page(url))
 
-        def ok_fetch(u: str, timeout: int = 20) -> tuple[int, str, str, str]:
-            return 200, u, "body{}", ""
+        digest = hashlib.sha256(b"body{}").hexdigest()
+
+        def ok_fetch(u: str, timeout: int = 20):
+            return 200, u, b"body{}", "text/css", ""
 
         findings_ok, phase_ok = aud.verify_expected_sha(
-            [page], VALID_SHA, asset_filter="report-core.min.css", fetch_fn=ok_fetch
+            [page], VALID_SHA, asset_filter="report-core.min.css", fetch_fn=ok_fetch,
+            expected_digests={"v7.9/report-core.min.css": digest}, required_pages=[url]
         )
         self.assertEqual(findings_ok, [])
         self.assertEqual(phase_ok.status, "VERIFICADO")
@@ -222,8 +229,8 @@ class AuditNauscopioTests(unittest.TestCase):
         self.assertEqual(phase_mismatch.status, "FALLIDO")
         self.assertTrue(any("SHA activo distinto al esperado" in f.message for f in findings_mismatch))
 
-        def fail_fetch(u: str, timeout: int = 20) -> tuple[int, str, str, str]:
-            return 404, u, "", "HTTP Error 404"
+        def fail_fetch(u: str, timeout: int = 20):
+            return 404, u, b"", "", "HTTP Error 404"
 
         findings_cdn, phase_cdn = aud.verify_expected_sha(
             [page], VALID_SHA, asset_filter="report-core.min.css", fetch_fn=fail_fetch
@@ -325,6 +332,105 @@ class AuditNauscopioTests(unittest.TestCase):
         bad_f = [f for f in bad_page.findings if f.rule_id == "COD-07.F"]
         self.assertEqual(len(bad_f), 1)
         self.assertIn("formato ISO 8601 inválido", bad_f[0].message)
+
+    def test_calendar_dates(self):
+        for value in ("2026-02-29", "2026-13-01", "2026-04-31T12:00Z",
+                      "2026-11-30T25:00Z", "2026-11-30T12:00+01:99"):
+            with self.subTest(value=value):
+                issues = []
+                aud._inspect_json_ld({"dateModified": value}, issues)
+                self.assertEqual(len(issues), 1)
+        for value in ("2024-02-29", "2026-11-30T12:00Z", "2026-11-30T12:00:00+01:00"):
+            issues = []
+            aud._inspect_json_ld({"datePublished": value}, issues)
+            self.assertEqual(issues, [])
+
+    def test_required_and_optional_phases_exit_codes(self):
+        for status in ("SIN ACCESO", "NO EJECUTADO"):
+            required = [aud.PhaseResult("HTTP", status, "pendiente")]
+            optional = [aud.PhaseResult("Browser", status, "pendiente", required=False)]
+            self.assertEqual(aud.compute_verdict([], required), "NO APTO")
+            self.assertEqual(aud.compute_exit_code([], required), 2)
+            self.assertEqual(aud.compute_verdict([], optional), "APTO CON RESERVAS")
+            self.assertEqual(aud.compute_exit_code([], optional), 0)
+            defect = [aud.Finding("COD-03", "P2", "defecto probado", "u", "m")]
+            self.assertEqual(aud.compute_exit_code(defect, required), 1)
+        risk = [aud.Finding("COD-08", "P1", "riesgo", "u", "m")]
+        self.assertEqual(aud.compute_exit_code(risk, []), 0)
+        self.assertEqual(aud.compute_verdict(risk, []), "APTO CON RESERVAS")
+
+    def test_robots_actual_directives_not_comments(self):
+        base = "https://nauscopio.blogspot.com"
+        good = f"User-agent: *\nDisallow: /search\nSitemap: {base}/sitemap.xml\nSitemap: {base}/sitemap-pages.xml"
+        self.assertEqual(aud.check_robots(base, 200, good, "")[1].status, "VERIFICADO")
+        for bad in ("<html>HTTP 200</html>", good.replace("Disallow:", "# Disallow:"),
+                    good.replace("Sitemap:", "# Sitemap:"),
+                    good.replace("User-agent: *", "User-agent: unrelatedbot")):
+            findings, phase = aud.check_robots(base, 200, bad, "")
+            self.assertEqual(phase.status, "FALLIDO")
+            self.assertTrue(findings)
+        self.assertEqual(aud.check_robots(base, 0, "", "timeout")[1].status, "SIN ACCESO")
+
+    def test_sha_requires_expected_bytes_and_explicit_page_coverage(self):
+        url = "https://nauscopio.blogspot.com/p/test-es.html"
+        other = "https://nauscopio.blogspot.com/p/other.html"
+        page = aud.analyze_page_html(url, make_valid_page(url))
+        unrelated = aud.PageAudit(other, status_code=200)
+        digest = hashlib.sha256(b"body{}").hexdigest()
+        digests = {"v7.9/report-core.min.css": digest}
+        def css(u, timeout=20):
+            return 200, u, b"body{}", "text/css", ""
+        def html(u, timeout=20):
+            return 200, u, b"<html>not css</html>", "text/html", ""
+        def wrong_bytes(u, timeout=20):
+            return 200, u, b"body{color:red}", "text/css", ""
+        options = dict(asset_filter="report-core.min.css", expected_digests=digests)
+        self.assertEqual(aud.verify_expected_sha([page, unrelated], VALID_SHA,
+                         fetch_fn=css, **options)[1].status, "VERIFICADO")
+        for fetch in (html, wrong_bytes):
+            findings, phase = aud.verify_expected_sha([page], VALID_SHA, fetch_fn=fetch, **options)
+            self.assertEqual(phase.status, "FALLIDO")
+            self.assertTrue(findings)
+        self.assertEqual(aud.verify_expected_sha([page], VALID_SHA, fetch_fn=css,
+                         asset_filter="report-core.min.css")[1].status, "NO EJECUTADO")
+        self.assertEqual(aud.verify_expected_sha([page, unrelated], VALID_SHA,
+                         fetch_fn=css, required_pages=[other], **options)[1].status, "FALLIDO")
+        self.assertEqual(aud.verify_expected_sha([page], VALID_SHA, fetch_fn=css,
+                         required_pages=[other], **options)[1].status, "NO EJECUTADO")
+
+    def test_main_returns_defect_or_incomplete_without_network(self):
+        base = "https://nauscopio.blogspot.com"
+        url = base + "/p/test-es.html"
+        robots = f"User-agent: *\nDisallow: /search\nSitemap: {base}/sitemap.xml\nSitemap: {base}/sitemap-pages.xml"
+        for status, body, expected in ((200, make_valid_page(url), 0),
+                                       (404, "", 1), (0, "", 2)):
+            with self.subTest(status=status):
+                def fake_fetch(u, timeout=20):
+                    if u.endswith("/robots.txt"):
+                        return 200, u, robots, ""
+                    if u == url:
+                        return status, u, body, "timeout" if status == 0 else ""
+                    self.fail(f"unexpected fetch: {u}")
+                with patch.object(aud, "fetch_url", fake_fetch), redirect_stdout(io.StringIO()):
+                    self.assertEqual(aud.main(["--url", url, "--skip-soft-404"]), expected)
+
+
+    def test_orphans_require_complete_catalog_coverage(self):
+        base = "https://nauscopio.blogspot.com/p/"
+        report = aud.PageAudit(base + "fixture.html", status_code=200)
+        catalogs = [aud.PageAudit(base + slug, status_code=200)
+                    for slug in sorted(set(aud.INDEX_SPECS) | set(aud.FRONT_PAGES))]
+        self.assertTrue(aud.orphan_catalogs_missing([report]))
+        findings, _ = aud.audit_cross_page([report], sitemap_urls=[report.url])
+        self.assertFalse(any("huérfana" in f.message for f in findings))
+        self.assertFalse(aud.orphan_catalogs_missing(catalogs + [report]))
+        findings, _ = aud.audit_cross_page(catalogs + [report],
+                        sitemap_urls=[p.url for p in catalogs + [report]])
+        self.assertTrue(any("huérfana" in f.message and f.url == report.url for f in findings))
+        catalogs[0].status_code = 0
+        findings, _ = aud.audit_cross_page(catalogs + [report],
+                        sitemap_urls=[p.url for p in catalogs + [report]])
+        self.assertFalse(any("huérfana" in f.message for f in findings))
 
 
 if __name__ == "__main__":

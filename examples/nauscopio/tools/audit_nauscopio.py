@@ -9,6 +9,7 @@ DOM/console checks.
 from __future__ import annotations
 
 import argparse
+import hashlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -92,6 +93,7 @@ class PhaseResult:
     phase: str
     status: str    # VERIFICADO, FALLIDO, NO EJECUTADO, SIN ACCESO, NO APLICABLE
     detail: str
+    required: bool = True
 
 
 @dataclass
@@ -370,9 +372,16 @@ def _inspect_json_ld(obj: Any, issues: list[str]) -> int | None:
             val = node.get(date_key)
             if isinstance(val, str) and val.strip():
                 val_s = val.strip()
-                if ISO_DATE_ONLY_RE.match(val_s) or ISO_DATETIME_TZ_RE.match(val_s):
+                if ISO_DATE_ONLY_RE.fullmatch(val_s) or ISO_DATETIME_TZ_RE.fullmatch(val_s):
+                    try:
+                        if not ISO_DATE_ONLY_RE.fullmatch(val_s) and val_s[-1] != "Z":
+                            if int(val_s[-2:]) >= 60 or int(val_s[-5:-3]) >= 24:
+                                raise ValueError("invalid timezone offset")
+                        datetime.fromisoformat(val_s.replace("Z", "+00:00"))
+                    except ValueError:
+                        issues.append(f"{date_key} con fecha/hora calendárica inválida: {val}")
                     continue
-                if "T" in val_s:
+                if "T" in val_s and not ISO_TZ_RE.search(val_s):
                     issues.append(f"{date_key} con hora pero sin zona horaria ISO 8601: {val}")
                 else:
                     issues.append(f"{date_key} con formato ISO 8601 inválido: {val}")
@@ -709,6 +718,12 @@ def _sum_source_counts(counts: dict[str, Any], vertical: str, lang: str) -> int 
     return None
 
 
+def orphan_catalogs_missing(pages: list[PageAudit]) -> set[str]:
+    """Require positive HTTP coverage of every configured index and front page."""
+    checked = {slug_from_url(p.url) for p in pages if p.status_code == 200}
+    return (set(INDEX_SPECS) | set(FRONT_PAGES)) - checked
+
+
 def audit_cross_page(
     pages: list[PageAudit],
     sitemap_urls: list[str] | None = None,
@@ -752,6 +767,8 @@ def audit_cross_page(
                         )
                     )
                 continue
+            if target_page.status_code == 0:
+                continue  # La fase HTTP registra SIN ACCESO, no prueba un enlace roto.
             if target_page.status_code != 200:
                 findings.append(
                     Finding(
@@ -792,7 +809,7 @@ def audit_cross_page(
         for link in page.internal_p_links:
             if is_catalog:
                 linked_from_catalog.add(link)
-            if sitemap_set and link not in sitemap_set:
+            if sitemap_urls is not None and sitemap_set and link not in sitemap_set:
                 findings.append(
                     Finding(
                         rule_id="CNT-06",
@@ -804,7 +821,7 @@ def audit_cross_page(
                     )
                 )
 
-    if check_orphans and sitemap_set:
+    if check_orphans and sitemap_set and not orphan_catalogs_missing(pages):
         for s_url in sorted(sitemap_set):
             slug = slug_from_url(s_url)
             if slug in NON_ORPHAN_EXEMPT_SLUGS:
@@ -878,18 +895,76 @@ def fetch_url(url: str, timeout: int = 20) -> tuple[int, str, str, str]:
         return 0, url, "", str(exc)
 
 
+def fetch_asset(url: str, timeout: int = 20) -> tuple[int, str, bytes, str, str]:
+    """Fetch raw bytes and declared MIME type; never decode before hashing."""
+    req = Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.geturl(), resp.read(), resp.headers.get_content_type(), ""
+    except HTTPError as exc:
+        return exc.code, exc.geturl(), b"", "", str(exc)
+    except Exception as exc:
+        return 0, url, b"", "", str(exc)
+
+
+def check_robots(base_url: str, status: int, body: str, error: str) -> tuple[list[Finding], PhaseResult]:
+    """Check declared Blogger directives, not the full effective crawler policy."""
+    name = "Rastreo (robots.txt)"
+    url = urljoin(base_url.rstrip("/") + "/", "robots.txt")
+    if status in (0, 401, 403, 429):
+        return [], PhaseResult(name, "SIN ACCESO", f"HTTP {status}: {error}")
+    if status != 200:
+        return [Finding("COD-07.C", "P1", "defecto probado", url,
+                        f"robots.txt devuelve HTTP {status}")], PhaseResult(name, "FALLIDO", f"HTTP {status}")
+    sitemaps: set[str] = set()
+    agents: set[str] = set()
+    rules_seen = False
+    wildcard_blocks = False
+    wildcard_allows_search = False
+    for line in body.splitlines():
+        key, sep, value = line.split("#", 1)[0].partition(":")
+        if not sep:
+            continue
+        key, value = key.strip().lower(), value.strip()
+        if key == "sitemap":
+            sitemaps.add(value)
+        elif key == "user-agent":
+            if rules_seen:
+                agents = set()
+                rules_seen = False
+            agents.add(value.lower())
+        elif key in ("allow", "disallow"):
+            rules_seen = True
+            if "*" in agents:
+                if key == "disallow" and value in ("/search", "/search*"):
+                    wildcard_blocks = True
+                if key == "allow" and value.startswith("/search"):
+                    wildcard_allows_search = True
+    expected = {urljoin(base_url.rstrip("/") + "/", name) for name in ("sitemap.xml", "sitemap-pages.xml")}
+    missing = expected - sitemaps
+    failures = []
+    if missing:
+        failures.append("Sitemap no declarado: " + ", ".join(sorted(missing)))
+    if not wildcard_blocks or wildcard_allows_search:
+        failures.append("No se acredita el bloqueo general /search en el grupo User-agent: *")
+    detail = "HTTP 200; " + ("; ".join(failures) if failures else
+                            "declaraciones Sitemap y Disallow /search presentes (no valida toda la política por bot).")
+    findings = [Finding("COD-07.C", "P2", "defecto probado", url, message) for message in failures]
+    return findings, PhaseResult(name, "FALLIDO" if findings else "VERIFICADO", detail)
+
+
 def check_soft_404(
     base_url: str,
     probe_path: str = "/p/nauscopio-soft-404-probe-nonexistent.html",
-    fetch_fn: Any = fetch_url,
+    fetch_fn: Any = None,
     timeout: int = 20,
 ) -> tuple[list[Finding], PhaseResult]:
     """Verify that a nonexistent URL returns HTTP 404/410 instead of a soft 404."""
     probe_url = urljoin(base_url.rstrip("/") + "/", probe_path.lstrip("/"))
-    st, final_u, body, err = fetch_fn(probe_url, timeout=timeout)
+    st, final_u, body, err = (fetch_fn or fetch_url)(probe_url, timeout=timeout)
     if st in (404, 410):
         return [], PhaseResult("Sonda soft 404", "VERIFICADO", f"HTTP {st} en {probe_url}")
-    if st == 0:
+    if st in (0, 401, 403, 429) or is_rate_limited_response(st, final_u):
         return [], PhaseResult("Sonda soft 404", "SIN ACCESO", f"Error de red en {probe_url}: {err}")
     finding = Finding(
         rule_id="COD-07.B",
@@ -906,10 +981,12 @@ def verify_expected_sha(
     pages: list[PageAudit],
     expected_sha: str,
     asset_filter: str = "",
-    fetch_fn: Any = fetch_url,
+    fetch_fn: Any = None,
     timeout: int = 20,
+    expected_digests: dict[str, str] | None = None,
+    required_pages: list[str] | None = None,
 ) -> tuple[list[Finding], PhaseResult]:
-    """Verify audited pages serve the expected 40-char jsDelivr SHA and CDN returns HTTP 200."""
+    """Verify matching references, MIME and raw SHA-256; require only explicitly selected pages."""
     if not SHA40_RE.match(expected_sha):
         finding = Finding(
             rule_id="GOV-04/COD-08",
@@ -923,12 +1000,22 @@ def verify_expected_sha(
     findings: list[Finding] = []
     matched_urls: set[str] = set()
     matched_pages = 0
+    matched_page_urls: set[str] = set()
+    unavailable = False
+    incomplete: list[str] = []
+    expected_digests = expected_digests or {}
+    required_urls = {normalize_url(u) for u in (required_pages or [])}
+    page_map = {normalize_url(p.url): p for p in pages}
 
     for page in pages:
+        if page.status_code != 200:
+            continue
         page_matched = False
         for ref, asset_url in page.jsdelivr_refs:
-            if asset_filter and asset_filter not in asset_url:
+            asset_path = urlparse(asset_url).path.partition(f"@{ref}/")[2]
+            if asset_filter and asset_filter not in asset_path:
                 continue
+            matched_page_urls.add(normalize_url(page.url))
             if ref != expected_sha:
                 findings.append(
                     Finding(
@@ -946,20 +1033,30 @@ def verify_expected_sha(
         if page_matched:
             matched_pages += 1
 
+    for required in sorted(required_urls):
+        page = page_map.get(required)
+        if page is None:
+            incomplete.append(f"Página exigida fuera de la muestra: {required}")
+        elif page.status_code == 0:
+            unavailable = True
+            incomplete.append(f"Página exigida sin acceso: {required}")
+        elif page.status_code != 200:
+            incomplete.append(f"Página exigida sin HTML HTTP 200: {required}")
+        elif required not in matched_page_urls:
+            findings.append(Finding("GOV-04/COD-08", "P1", "defecto probado", required,
+                                    f"No sirve el activo exigido (filtro: {asset_filter or 'todos'})"))
     if not matched_urls and not findings:
-        suffix = f" para '{asset_filter}'" if asset_filter else ""
-        findings.append(
-            Finding(
-                rule_id="GOV-04/COD-08",
-                severity="P1",
-                kind="defecto probado",
-                url="sitio",
-                message=f"Ninguna página auditada sirve el SHA esperado {expected_sha}{suffix}",
-            )
-        )
+        incomplete.append("Ninguna referencia coincidente observada; sin cobertura positiva.")
 
     for asset_url in sorted(matched_urls):
-        st, _, body, err = fetch_fn(asset_url, timeout=timeout)
+        st, final_u, body, mime, err = (fetch_fn or fetch_asset)(asset_url, timeout=timeout)
+        if st in (0, 401, 403, 429) or is_rate_limited_response(st, final_u):
+            unavailable = True
+            incomplete.append(f"Activo sin acceso HTTP {st}: {asset_url}")
+            continue
+        if st == 304:
+            incomplete.append(f"HTTP 304 sin copia previa verificada: {asset_url}")
+            continue
         if st != 200 or not body:
             findings.append(
                 Finding(
@@ -971,9 +1068,38 @@ def verify_expected_sha(
                     evidence=err or "cuerpo vacío",
                 )
             )
+            continue
+        asset_path = urlparse(asset_url).path.partition(f"@{expected_sha}/")[2]
+        suffix = Path(asset_path).suffix.lower()
+        accepted = {
+            ".css": {"text/css"},
+            ".js": {"text/javascript", "application/javascript", "application/x-javascript"},
+            ".mjs": {"text/javascript", "application/javascript", "application/x-javascript"},
+            ".svg": {"image/svg+xml"},
+        }.get(suffix)
+        mime = mime.split(";", 1)[0].strip().lower()
+        if accepted is None:
+            incomplete.append(f"Tipo de activo sin política MIME: {asset_path}")
+        elif mime not in accepted:
+            findings.append(Finding("GOV-04/COD-08", "P1", "defecto probado", asset_url,
+                                    f"Tipo de contenido inesperado: {mime or '(ausente)'}"))
+        digest = expected_digests.get(asset_path)
+        if not digest:
+            incomplete.append(f"SHA-256 de referencia no aportado: {asset_path}")
+        elif not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+            incomplete.append(f"SHA-256 de referencia inválido: {asset_path}")
+        else:
+            actual = hashlib.sha256(body).hexdigest()
+            if actual != digest.lower():
+                findings.append(Finding("GOV-04/COD-08", "P1", "defecto probado", asset_url,
+                                        "Bytes del activo no coinciden con SHA-256 esperado", actual))
 
-    status = "VERIFICADO" if not findings else "FALLIDO"
-    detail = f"SHA {expected_sha[:8]}: {matched_pages} páginas coincidentes, {len(matched_urls)} activos CDN comprobados."
+    status = "FALLIDO" if findings else "SIN ACCESO" if unavailable else "NO EJECUTADO" if incomplete else "VERIFICADO"
+    detail = (f"SHA {expected_sha[:8]}: {matched_pages}/{len(pages)} páginas con SHA coincidente, "
+              f"{len(matched_urls)} referencias CDN; filtro sobre ruta: {asset_filter or '(sin filtro)'}; "
+              f"{len(required_urls)} páginas expresamente exigidas. No comprueba referencias dinámicas.")
+    if incomplete:
+        detail += " Pendiente: " + "; ".join(incomplete)
     return findings, PhaseResult("Verificación SHA jsDelivr", status, detail)
 
 
@@ -1206,18 +1332,24 @@ def run_browser_checks(
 
 
 def compute_verdict(findings: list[Finding], phases: list[PhaseResult]) -> str:
-    """Compute formal V11.2.1 verdict (APTO / APTO CON RESERVAS / NO APTO)."""
-    has_blocker = any(f.severity in ("P0", "P1") for f in findings)
-    has_failed_phase = any(p.status == "FALLIDO" for p in phases)
-    if has_blocker or has_failed_phase:
+    """GOV-07 verdict for the evaluated scope; missing evidence is not a defect."""
+    has_blocker = any(f.kind == "defecto probado" and f.severity in ("P0", "P1") for f in findings)
+    if has_blocker or any(p.required and p.status in ("FALLIDO", "SIN ACCESO", "NO EJECUTADO") for p in phases):
         return "NO APTO"
 
-    has_minor = any(f.severity in ("P2", "P3") for f in findings)
-    has_no_access = any(p.status == "SIN ACCESO" for p in phases)
-    if has_minor or has_no_access:
+    if findings or any(p.status in ("FALLIDO", "SIN ACCESO", "NO EJECUTADO") for p in phases):
         return "APTO CON RESERVAS"
 
     return "APTO"
+
+
+def compute_exit_code(findings: list[Finding], phases: list[PhaseResult]) -> int:
+    """1: observed defect; 2: essential check incomplete; 0: neither (not a universal PASS)."""
+    if any(f.kind == "defecto probado" for f in findings) or any(p.status == "FALLIDO" for p in phases):
+        return 1
+    if any(p.required and p.status in ("SIN ACCESO", "NO EJECUTADO") for p in phases):
+        return 2
+    return 0
 
 
 def render_markdown_report(
@@ -1241,11 +1373,11 @@ def render_markdown_report(
         "",
         "## 1. Registro de fases y capacidades (`GOV-05`)",
         "",
-        "| Fase / Herramienta | Estado | Detalle |",
-        "| :--- | :--- | :--- |",
+        "| Fase / Herramienta | Esencial | Estado | Detalle |",
+        "| :--- | :--- | :--- | :--- |",
     ]
     for ph in phases:
-        lines.append(f"| {ph.phase} | `{ph.status}` | {ph.detail} |")
+        lines.append(f"| {ph.phase} | {'Sí' if ph.required else 'No'} | `{ph.status}` | {ph.detail} |")
 
     lines.extend(["", "## 2. Hallazgos por severidad (`P0`–`P3`)", ""])
     if not all_findings:
@@ -1328,7 +1460,7 @@ def render_markdown_report(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Auditor técnico, SEO y de catálogos para Nauscopio (V11.2.1)."
+        description="Auditor técnico, SEO y de catálogos para Nauscopio (V11.2.3). Salidas: 0 sin defectos comprobados ni prueba esencial pendiente; 1 defecto; 2 prueba esencial incompleta."
     )
     parser.add_argument("--sitemap", default=DEFAULT_SITEMAP, help="URL de sitemap-pages.xml")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="URL base del sitio")
@@ -1350,13 +1482,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--verify-sha",
         default=None,
-        help="Verificar que las páginas auditadas sirven este commit SHA de 40 caracteres en jsDelivr y que el CDN devuelve HTTP 200",
+        help="Verificar referencias HTML al commit SHA de 40 caracteres, MIME y bytes del CDN mediante --verify-digest",
     )
     parser.add_argument(
         "--verify-asset",
         default="",
-        help="Filtro opcional de subcadena de activo para --verify-sha (p. ej. report-core.min.css)",
+        help="Subcadena de la ruta del activo (p. ej. report-core.min.css); sin filtro comprueba todas las referencias HTML",
     )
+    parser.add_argument("--verify-digest", action="append", default=[], metavar="RUTA=SHA256",
+                        help="Huella SHA-256 esperada por ruta relativa del activo (repetible); sin huella, prueba incompleta")
+    parser.add_argument("--verify-page", action="append", default=[], metavar="URL",
+                        help="URL de la muestra que debe referenciar el activo filtrado (repetible)")
     parser.add_argument(
         "--soft-404-path",
         default="/p/nauscopio-soft-404-probe-nonexistent.html",
@@ -1369,7 +1505,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--out", help="Ruta de salida para el informe Markdown")
     parser.add_argument("--json-out", help="Ruta de salida para el informe JSON")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit debe ser positivo")
+    if (args.verify_digest or args.verify_page) and not args.verify_sha:
+        parser.error("--verify-digest y --verify-page requieren --verify-sha")
+    digests = {}
+    for spec in args.verify_digest:
+        path, sep, digest = spec.partition("=")
+        if not sep or not path or not re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+            parser.error("--verify-digest requiere RUTA=SHA256 (64 hex)")
+        if path in digests and digests[path] != digest.lower():
+            parser.error("Huellas contradictorias para una misma ruta")
+        digests[path] = digest.lower()
+    args.verify_digest = digests
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1385,15 +1535,22 @@ def main(argv: list[str] | None = None) -> int:
             PhaseResult("Descubrimiento (sitemap)", "NO APLICABLE", "Ejecución acotada por --url.")
         )
     else:
-        st, _, xml_body, err = fetch_url(args.sitemap, timeout=args.timeout)
-        if st != 200 or not xml_body:
+        st, final_u, xml_body, err = fetch_url(args.sitemap, timeout=args.timeout)
+        unavailable = st in (0, 401, 403, 429) or is_rate_limited_response(st, final_u)
+        parse_error = ""
+        if st == 200 and not unavailable:
+            try:
+                sitemap_urls = parse_sitemap_urls(xml_body)
+                if not sitemap_urls:
+                    parse_error = "Sitemap sin URLs"
+            except ET.ParseError as exc:
+                parse_error = f"XML inválido: {exc}"
+        if st != 200 or unavailable or parse_error:
             phases.append(
-                PhaseResult("Descubrimiento (sitemap)", "FALLIDO", f"HTTP {st} al leer {args.sitemap}: {err}")
+                PhaseResult("Descubrimiento (sitemap)", "SIN ACCESO" if unavailable else "FALLIDO",
+                            f"HTTP {st} al leer {args.sitemap}: {err or parse_error}")
             )
-            report = render_markdown_report([], [], [], phases, now_iso)
-            print(report)
-            return 1
-        sitemap_urls = parse_sitemap_urls(xml_body)
+            return _finish_report(args, [], [], [], phases, now_iso)
         target_urls = sitemap_urls[: args.limit] if args.limit else sitemap_urls
         is_full_run = args.limit is None
         phases.append(
@@ -1406,21 +1563,11 @@ def main(argv: list[str] | None = None) -> int:
 
     # Fetch robots.txt
     robots_url = urljoin(args.base_url.rstrip("/") + "/", "robots.txt")
-    r_st, _, r_txt, r_err = fetch_url(robots_url, timeout=args.timeout)
-    if r_st == 200:
-        has_sitemap_decl = "sitemap-pages.xml" in r_txt.lower()
-        has_search_block = "disallow: /search" in r_txt.lower()
-        phases.append(
-            PhaseResult(
-                "Rastreo (robots.txt)",
-                "VERIFICADO",
-                f"HTTP 200; sitemap-pages={has_sitemap_decl}, disallow_/search={has_search_block}",
-            )
-        )
-    else:
-        phases.append(PhaseResult("Rastreo (robots.txt)", "FALLIDO", f"HTTP {r_st}: {r_err}"))
-
-    extra_findings: list[Finding] = []
+    r_st, r_final, r_txt, r_err = fetch_url(robots_url, timeout=args.timeout)
+    if is_rate_limited_response(r_st, r_final):
+        r_st = 429
+    extra_findings, robots_phase = check_robots(args.base_url, r_st, r_txt, r_err)
+    phases.append(robots_phase)
     if not args.skip_soft_404:
         soft_findings, soft_phase = check_soft_404(
             args.base_url,
@@ -1437,20 +1584,28 @@ def main(argv: list[str] | None = None) -> int:
         for fut in as_completed(future_map):
             u = future_map[fut]
             st, final_u, body, err = fut.result()
-            if st == 0:
+            if st in (0, 401, 403, 429) or is_rate_limited_response(st, final_u):
                 pa = PageAudit(url=u, final_url=final_u, status_code=0, error=err)
-                pa.findings.append(
-                    Finding("COD-07.B", "P1", "defecto probado", u, "Error de red al obtener URL", err)
-                )
+                pa.error = f"HTTP {st}: {err or 'acceso no disponible'}"
             else:
                 pa = analyze_page_html(u, body, status_code=st, final_url=final_u)
             pages.append(pa)
 
     pages.sort(key=lambda p: p.url)
-    phases.append(
-        PhaseResult("Auditoría HTTP + HTML/DOM/SEO", "VERIFICADO", f"{len(pages)} páginas procesadas.")
-    )
+    unavailable_count = sum(p.status_code == 0 for p in pages)
+    failed_count = sum(p.status_code not in (0, 200) for p in pages)
+    phases.append(PhaseResult("Auditoría HTTP + HTML fuente/SEO",
+                              "FALLIDO" if failed_count else "SIN ACCESO" if unavailable_count else "VERIFICADO",
+                              f"{len(pages)} páginas procesadas; HTTP fallido={failed_count}; sin acceso={unavailable_count}."))
 
+    if is_full_run:
+        missing_catalogs = orphan_catalogs_missing(pages)
+        phases.append(PhaseResult(
+            "Cobertura de índices/portadas para huérfanas",
+            "NO EJECUTADO" if missing_catalogs else "VERIFICADO",
+            "Faltan índices/portadas HTTP 200: " + ", ".join(sorted(missing_catalogs))
+            if missing_catalogs else "Todos los índices/portadas configurados con HTTP 200."
+        ))
     cross_findings, sync_rows = audit_cross_page(pages, sitemap_urls=sitemap_urls, check_orphans=is_full_run)
     cross_findings = extra_findings + cross_findings
 
@@ -1460,6 +1615,8 @@ def main(argv: list[str] | None = None) -> int:
             args.verify_sha,
             asset_filter=args.verify_asset,
             timeout=args.timeout,
+            expected_digests=args.verify_digest,
+            required_pages=args.verify_page,
         )
         phases.append(sha_phase)
         cross_findings.extend(sha_findings)
@@ -1478,10 +1635,17 @@ def main(argv: list[str] | None = None) -> int:
                 "Navegador (Playwright 1280x900 / 375x812)",
                 "NO EJECUTADO",
                 "Ejecutar con --browser para validar DOM renderizado y consola.",
+                required=False,
             )
         )
 
+    return _finish_report(args, pages, cross_findings, sync_rows, phases, now_iso)
+
+
+def _finish_report(args: argparse.Namespace, pages: list[PageAudit], cross_findings: list[Finding],
+                   sync_rows: list[dict[str, Any]], phases: list[PhaseResult], now_iso: str) -> int:
     report = render_markdown_report(pages, cross_findings, sync_rows, phases, now_iso)
+    all_findings = [f for p in pages for f in p.findings] + cross_findings
 
     if args.out:
         out_path = Path(args.out)
@@ -1489,7 +1653,6 @@ def main(argv: list[str] | None = None) -> int:
         out_path.write_text(report, encoding="utf-8")
 
     if args.json_out:
-        all_findings = [f for p in pages for f in p.findings] + cross_findings
         payload = {
             "timestamp": now_iso,
             "verdict": compute_verdict(all_findings, phases),
@@ -1506,7 +1669,7 @@ def main(argv: list[str] | None = None) -> int:
         print(report)
     else:
         print(f"Informe escrito en {args.out}")
-    return 0
+    return compute_exit_code(all_findings, phases)
 
 
 if __name__ == "__main__":

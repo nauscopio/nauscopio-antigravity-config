@@ -8,18 +8,18 @@ description: >-
 
 # Segunda opinión con ChatGPT (`codex-cli`)
 
-Usa el CLI oficial `codex` en **modo estricto de solo lectura** para consultar a ChatGPT/Codex sin editar archivos ni tocar credenciales.
+Usa el CLI oficial si está disponible y autorizado. Su modo de solo lectura no garantiza confidencialidad, alcance de lectura ni ausencia de transferencia al proveedor. Antes de invocarlo, comprueba los permisos y limita el material a una copia saneada; nunca entregar originales sensibles por defecto.
 
 ## Comando estándar
 
 ```powershell
-codex exec -s read-only --skip-git-repo-check --ephemeral --color never -C "<DIRECTORIO_TRABAJO>" -o "<ARCHIVO_SALIDA>" "<PROMPT_CLARO_Y_ACOTADO>"
+codex exec -s read-only --skip-git-repo-check --ephemeral --color never -C "<COPIA_SANEADA_AUTORIZADA>" -o "<SALIDA_FUERA_DEL_CANDIDATO>" "<PROMPT_CLARO_Y_ACOTADO>"
 ```
 
 ## Reglas operativas
 1. **Solo lectura siempre:** incluye `-s read-only` y nunca pases `--dangerously-bypass-approvals-and-sandbox` ni `--approve-for-me`.
-2. **Sin secretos en el prompt:** no envíes claves, tokens ni archivos `.env`; pasa solo rutas concretas o preguntas acotadas.
-3. **Salida limpia:** usa `-o <archivo>` (por ejemplo en `scratch/codex_reply.md`) y lee ese archivo para resumir los hallazgos al usuario.
-4. **Criterios binarios al auditar:** en revisiones de informes, código o diffs, pide al juez responder cada criterio con `PASS` o `FAIL` y una línea de evidencia (sin escalas `1–5`; ante la duda, `FAIL`) y cerrar con un veredicto (`APTO`, `CORREGIR` o `REHACER`).
+2. **Datos mínimos:** excluye secretos, memoria, datos de cuenta y otros archivos ajenos al encargo; verifica acceso de lectura y destino de transferencia. No confundir ruta de trabajo con confinamiento.
+3. **Salida limpia:** usa stdout o un archivo autorizado fuera del candidato/original; si no se puede mantener el aislamiento necesario, no delegues.
+4. **Criterios al auditar:** exige evidencia por criterio; distingue defecto demostrado y prueba insuficiente. En Nauscopio usa GOV-05/07 y OPS-04/17. No atribuyas independencia científica a la elección de otro modelo.
 5. **Si falla por sesión no iniciada (`401` / `login`):** detente y pide al usuario que ejecute `codex login` una vez en su terminal (*Sign in with ChatGPT*) y luego reintenta.
-6. **Red en Windows:** si `codex exec` falla dentro del sandbox de Antigravity por falta de red, solicita confirmación explícita (o aprobación del comando fuera del sandbox) indicando el destino (`api.openai.com` / CLI `codex` en modo solo lectura) antes de reintentar con `BypassSandbox: true`.
+6. **Falta de acceso:** no desactives el aislamiento para resolver un fallo de red. Usa una alternativa autorizada con las mismas restricciones o registra SIN ACCESO. Consulta documentación vigente antes de depender de una opción del CLI.

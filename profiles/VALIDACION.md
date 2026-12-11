@@ -1,5 +1,7 @@
 # Comprobaciones de la edición pública · 11-12-2026
 
+## Evidencia histórica de la primera edición (c4d8b15)
+
 Alcance: documentación y código de configuración distribuidos en este repositorio. No se incluyen originales operativos, credenciales, memorias, registros de cuenta, borradores ni historiales privados. Las copias de los perfiles generalizan rutas locales, ejemplos y observaciones de disponibilidad; los nombres de modelos son preferencias orientativas. La única identidad y dirección de contacto conservadas en GOV/CNT son las editoriales públicas. Los ejemplos de rutas de los tests y de las plantillas son ficticios.
 
 ## Pruebas ejecutadas
@@ -25,3 +27,18 @@ Python 3.12.16; Node.js v26.15.0 en la ejecución de estas pruebas. Las batería
 GOV-10/REG-25: se revisó el contenido completo de los archivos nuevos o modificados, incluidos comentarios, código y configuración de ejemplo, y se cotejaron coincidencias de patrones sensibles. Una búsqueda de patrones no demuestra ausencia universal de secretos; no se publican registros privados de esa revisión. Los activos externos se conservan en su repositorio de origen.
 
 Estas comprobaciones no acreditan carga automática de skills, conformidad WCAG completa, rendimiento, disponibilidad efectiva de una cuenta ni el estado de Blogger publicado. No se ha instalado software ni cambiado permisos o configuraciones globales.
+
+## Candidato de optimización sobre f9673df
+
+Se añaden REG-26–31 sin modificar el cuerpo de los cinco módulos ni los perfiles editoriales. Pruebas ejecutadas en copia separada, Python 3.12.16 y Node.js 26.15.0.
+
+- Motor estático: 33 pruebas; integración CoS: 67 pruebas, incluidas las del maestro.
+- Auditor HTTP: 18 pruebas sin red. Códigos 0/1/2 y estados de fase, requisitos de robots, fechas, tipo y huellas CDN y cobertura necesaria para declarar páginas huérfanas.
+- Hook Stop: 7 pruebas sobre repositorios temporales, incluidas omisión de batería, límite y raíz anidada.
+- Sincronización: 7 pruebas sintéticas; comprobación de inventario y portables sin escribir.
+- MCP filesystem 2.4.3: instalación temporal sin scripts, 10 herramientas de lectura; lectura de señuelo permitido, rechazo de lectura fuera de raíz incluso con Roots más amplios y rechazo de escritura. Entorno temporal eliminado. No acredita aislamiento frente a todas las carreras posibles ni activación en la aplicación.
+- Diseño: 21/21 con cuatro activos públicos fijados por commit y SHA-256, en copia temporal; cero discrepancias e incompletos. No se incluyen los activos en el repositorio.
+- Revisión independiente del código anterior al delta final: APTO CON RESERVAS, sin P0/P1 demostrados; se corrigieron los casos adicionales de raíz JSON-LD escalar en lista, UNC/file:, XML UTF-16 y cobertura de índices para huérfanas. Las pruebas posteriores corresponden al coordinador.
+- Material de Google: copia de la skill cotejada con el commit oficial, licencia y procedencia incorporadas.
+
+No se suman baterías que comparten pruebas. La conservación opcional --strict-base detecta reducciones de bloques JS/style, no su identidad literal; el control de privacidad es preventivo, no una certificación exhaustiva. La publicación y las pruebas nativas en interfaces reales son fases independientes.
