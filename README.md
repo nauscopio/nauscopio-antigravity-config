@@ -26,6 +26,128 @@ nauscopio-antigravity-config/
 └── README.md
 ```
 
+### Árbol completo de archivos
+
+Inventario de los **70 archivos versionados** de la edición pública del 11-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común: no son tres instalaciones autónomas ni tres fuentes normativas independientes.
+
+<details>
+<summary>Ver el inventario completo de Antigravity, ChatGPT y Chat On Steroids (70 archivos)</summary>
+
+```text
+nauscopio-antigravity-config/
+├── README.md  # Guía general, instalación e inventario completo
+├── llms.txt  # Índice compacto para agentes de IA
+├── .gitattributes  # Finales de línea LF para Python, Markdown y TXT
+├── .gitignore  # Exclusión de archivos locales y temporales
+├── global/  # Configuración global Antigravity
+│   ├── GEMINI.md  # Preferencias e invariantes globales de Antigravity
+│   ├── mcp_config.example.json  # Plantilla saneada: INE local y World Bank Data360
+│   ├── plugins/
+│   │   └── base-workflow/
+│   │       ├── hooks.json  # Configuración de hooks globales
+│   │       ├── plugin.json  # Manifiesto base-workflow V1.0.0
+│   │       ├── README.md  # Guía del plugin global
+│   │       ├── assets/
+│   │       │   └── logo.svg  # Logotipo del plugin
+│   │       ├── rules/
+│   │       │   └── AGENTS.md  # Reglas globales de ejecución y verificación
+│   │       ├── scripts/
+│   │       │   ├── inject-lessons.mjs  # Lecciones de sesión, activación voluntaria
+│   │       │   ├── log-failures.mjs  # Registro mínimo de fallos, activación voluntaria
+│   │       │   └── safety-gate.mjs  # Control de seguridad de comandos
+│   │       └── skills/
+│   │           ├── adversarial-review/
+│   │           │   └── SKILL.md  # Revisión adversarial de cambios
+│   │           ├── deep-research/
+│   │           │   └── SKILL.md  # Investigación con fuentes primarias
+│   │           ├── spec-delivery/
+│   │           │   └── SKILL.md  # Planificación y entrega por especificación
+│   │           └── verify-readonly/
+│   │               └── SKILL.md  # Verificación de solo lectura
+│   └── skills/
+│       ├── chatgpt-second-opinion/
+│       │   └── SKILL.md  # Contraste mediante Codex CLI en solo lectura
+│       ├── gemini-frontend-design/
+│       │   └── SKILL.md  # Skill oficial Google V1.0.0, Apache-2.0
+│       └── swarm-protocol/
+│           └── SKILL.md  # Coordinación adaptativa para /swarm explícito
+├── examples/
+│   └── nauscopio/  # Núcleo común y perfil Antigravity
+│       ├── AGENTS.md  # Entrada ligera Antigravity R3
+│       ├── DESIGN.md  # Identidad visual V1.1.0
+│       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt  # Perfil histórico ChatGPT R3; usar R9 actual
+│       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable R3, mismo cuerpo que R5
+│       ├── NAUSCOPIO-Gemini-Global-R1.txt  # Instrucciones generales Gemini web R1
+│       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt  # Habilidad Nauscopio Gemini web R2
+│       ├── README.md  # Mapa común e inventario de activos públicos
+│       ├── .agents/
+│       │   ├── hooks.json  # Registro del hook Stop del proyecto
+│       │   ├── hooks/
+│       │   │   └── stop-check.mjs  # Comprobación de tests y sintaxis JS según cambios
+│       │   ├── rules/
+│       │   │   ├── nauscopio-agent-orchestration.md  # OPS V1.6: coordinación, pruebas y relevo
+│       │   │   ├── nauscopio-audit-code.md  # COD V11.2.3: código, SEO y accesibilidad
+│       │   │   ├── nauscopio-audit-content.md  # CNT V11.2.3: rigor y edición
+│       │   │   ├── nauscopio-debug-mirrors.md  # GOV V11.2.3: gobernanza y privacidad
+│       │   │   └── nauscopio-translation.md  # TRA V1.0.1: traducción y paridad
+│       │   └── skills/
+│       │       ├── nauscopio-audit-report/
+│       │       │   └── SKILL.md  # Auditoría técnica, científica y editorial
+│       │       ├── nauscopio-editorial/
+│       │       │   ├── correcciones-estilo.md  # Registro de patrones y correcciones del autor
+│       │       │   └── SKILL.md  # Humanizador V1.1.0, aprendizaje autorizado
+│       │       ├── nauscopio-frontend-design/
+│       │       │   ├── SKILL.md  # Diseño y usabilidad V1.2.0
+│       │       │   └── references/
+│       │       │       └── pruebas-visuales.md  # Referencia de pruebas visuales y WCAG 2.2
+│       │       ├── nauscopio-release/
+│       │       │   └── SKILL.md  # Preparación y verificación de despliegues
+│       │       └── nauscopio-translate/
+│       │           └── SKILL.md  # Traducción y sincronización de informes
+│       ├── docs/
+│       │   ├── generar_portable.py  # Generación del portable R3 desde los cinco módulos
+│       │   ├── plantilla-revision-arquitectura.md  # Plantilla V1.0 de experimentos de arquitectura
+│       │   └── regresiones.md  # Registro de regresiones, incluido REG-25
+│       └── tools/
+│           ├── audit_nauscopio.py  # Auditor HTTP, HTML, SEO y catálogos
+│           ├── check_design_tokens.py  # Verificador de tokens, huellas y espejos
+│           ├── mcp-assets-readonly.example.json  # Ejemplo MCP para activos de solo lectura
+│           ├── README.md  # Guía de herramientas y límites de validación
+│           ├── requirements.txt  # Playwright 1.65.2, dependencia opcional
+│           ├── test_audit_nauscopio.py  # Pruebas unitarias del auditor sin red
+│           ├── test_check_design_tokens.py  # 21 pruebas del verificador de diseño
+│           ├── test_validate_local.py  # Pruebas unitarias del motor maestro
+│           └── validate_local.py  # Motor maestro HTML/XML/SVG, JS y cotejos
+└── profiles/
+    ├── README.md  # Elección de plataforma y recursos comunes
+    ├── VALIDACION.md  # Evidencias de pruebas y alcance de la edición pública
+    ├── chat-on-steroids/  # Perfil Chat On Steroids
+    │   ├── AGENTS.md  # Entrada específica CoS R9
+    │   ├── README.md  # Guía de instalación selectiva de CoS
+    │   ├── .agents/
+    │   │   └── skills/
+    │   │       └── nauscopio-on-steroids/
+    │   │           ├── SKILL.md  # Adaptador CoS V1.6-R6, edición pública
+    │   │           └── references/
+    │   │               ├── continuidad-y-aislamiento.md  # Contexto, relevo, métricas y aislamiento
+    │   │               ├── modelos-y-disponibilidad.md  # Criterios orientativos; no estado de cuenta
+    │   │               ├── revision-y-trabajadores.md  # Encargos y revisión independiente
+    │   │               └── validacion-y-evidencias.md  # Comandos, estados y registro de pruebas
+    │   └── tools/
+    │       ├── README.md  # Guía del adaptador y origen del motor
+    │       ├── test_validate_local.py  # Pruebas CoS y batería del maestro (60 en total)
+    │       └── validate_local.py  # Lanzador CoS del motor compartido
+    └── chatgpt/  # Perfil ChatGPT
+        ├── Directivas-portables-R5.md  # Portable R5, idéntico al R3 común
+        ├── Instrucciones-personales-R2.txt  # Personalización general R2
+        ├── Instrucciones-proyecto-R9.txt  # Proyecto Nauscopio V1.5/R9
+        └── README.md  # Guía de uso del perfil ChatGPT
+```
+
+</details>
+
+Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen](https://github.com/nauscopio/nauscopio-assets) y no se cuentan aquí: véase el [inventario de fuentes fijadas por SHA](examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan). Los registros operativos, los datos privados y las configuraciones MCP reales no forman parte del árbol público. Actualizar este inventario cuando cambie el conjunto de archivos versionados.
+
 ## Elegir una configuración
 
 - **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
