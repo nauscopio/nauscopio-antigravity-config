@@ -1,14 +1,6 @@
 # nauscopio-antigravity-config
 
-Configuración ligera y probada de **Antigravity** utilizada en el proyecto **Nauscopio**.
-
-<a href="antigravity://open?prompt=Revisa%20el%20repositorio%20https%3A%2F%2Fgithub.com%2Fnauscopio%2Fnauscopio-antigravity-config%20y%20gu%C3%ADame%20paso%20a%20paso%20para%20instalar%20solo%20los%20archivos%20que%20me%20interesen%20seg%C3%BAn%20mi%20sistema%20operativo%2C%20sin%20sobrescribir%20~%2F.gemini%2F%20completo%20y%20pidiendo%20confirmaci%C3%B3n%20antes%20de%20escribir.">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://antigravity.google/assets/image/buttons/open_dark_32.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="https://antigravity.google/assets/image/buttons/open_light_32.svg" />
-    <img height="32" alt="Open in Antigravity" src="https://antigravity.google/assets/image/buttons/open_dark_32.svg" />
-  </picture>
-</a>
+Configuración ligera y probada de **Antigravity** utilizada en el proyecto **Nauscopio**. (Para agentes de IA, ver índice estructurado en [`llms.txt`](llms.txt).)
 
 **Principio:** menos andamio, MCPs selectivos solo ante necesidad real (datos públicos en local) y más verificación determinista en shell y hooks (`validate_local.py`, `stop-check.mjs`, `unittest`) frente a prompts inflados.
 
@@ -45,6 +37,7 @@ nauscopio-antigravity-config/
 │           ├── check_design_tokens.py                 # Verificador determinista de DESIGN.md frente al CSS vigente
 │           └── test_check_design_tokens.py            # Batería unitaria del verificador de tokens (21 tests)
 ├── .gitignore
+├── llms.txt                               # Índice compacto en Markdown para agentes de IA
 └── README.md
 ```
 
