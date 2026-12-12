@@ -1,5 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
 from io import StringIO
+import os
 import subprocess
 import tempfile
 import unittest
@@ -226,7 +228,10 @@ class ValidateLocalTests(unittest.TestCase):
                 '<script>require("fs").writeFileSync(process.env.NAUSCOPIO_TEST_MARKER,"x")</script>',
                 encoding="utf-8",
             )
-            with patch.dict("os.environ", {"NAUSCOPIO_TEST_MARKER": str(marker)}):
+            # En Windows restaurar os.environ entero puede eliminar variables vacías de Git.
+            # El marcador solo se necesita en el proceso hijo de Node.
+            child_env = dict(os.environ, NAUSCOPIO_TEST_MARKER=str(marker))
+            with patch.object(vl.subprocess, "run", partial(subprocess.run, env=child_env)):
                 self.assertEqual(main([str(page), "--check-js"]), 0)
             self.assertFalse(marker.exists())
 

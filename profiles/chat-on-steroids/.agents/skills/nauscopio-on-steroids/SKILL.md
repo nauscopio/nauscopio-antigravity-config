@@ -3,9 +3,9 @@ name: nauscopio-on-steroids
 description: "Ejecuta tareas Nauscopio con Chat On Steroids: archivos locales, pruebas, planes, trabajadores y relevo. Consultar al usar estas herramientas; referencias específicas según la tarea."
 ---
 
-# Nauscopio — Adaptador On Steroids V1.6-R6 (edición pública, 11-12-2026)
+# Nauscopio — Adaptador On Steroids V1.6-R6 (edición pública, 12-12-2026)
 
-Aplica OPS V1.6; subordinado al usuario y GOV/COD/CNT/TRA. Leer `AGENTS.md` y módulos completos aplicables. OPS-09 describe Antigravity; no trasladar sus comandos, permisos, cuotas ni mecanismos de caché. Esta skill orienta el uso de herramientas; no las activa ni cambia ajustes nativos.
+Aplica OPS V1.7; subordinado al usuario y GOV/COD/CNT/TRA. Leer `AGENTS.md` y módulos completos aplicables. OPS-09 describe Antigravity; no trasladar sus comandos, permisos, cuotas ni mecanismos de caché. Esta skill orienta el uso de herramientas; no las activa ni cambia ajustes nativos.
 
 ## 1. Ejecutar con el alcance necesario
 

@@ -1,6 +1,10 @@
 # nauscopio-antigravity-config
 
-Configuraciones públicas de **Antigravity/Gemini, ChatGPT y Chat On Steroids** utilizadas en el proyecto **Nauscopio**. Edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
+**Edición pública del 12 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+
+Configuraciones públicas de **Antigravity/Gemini, ChatGPT y Chat On Steroids** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
+
+[Pruebas, bases y limitaciones de esta edición](profiles/VALIDACION.md)
 
 **Principio:** menos andamio, MCPs selectivos solo ante necesidad real (datos públicos en local) y más verificación determinista en shell y hooks (`validate_local.py`, `stop-check.mjs`, `unittest`) frente a prompts inflados.
 
@@ -28,7 +32,7 @@ nauscopio-antigravity-config/
 
 ### Árbol completo de archivos
 
-Inventario de los **75 archivos versionados** de la edición pública del 11-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común: no son tres instalaciones autónomas ni tres fuentes normativas independientes.
+Inventario de los **75 archivos** de la edición del 12-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común: no son tres instalaciones autónomas ni tres fuentes normativas independientes.
 
 <details>
 <summary>Ver el inventario completo de Antigravity, ChatGPT y Chat On Steroids (75 archivos)</summary>
@@ -87,7 +91,7 @@ nauscopio-antigravity-config/
 │       │   ├── hooks/
 │       │   │   └── stop-check.mjs  # Comprobación de tests y sintaxis JS según cambios
 │       │   ├── rules/
-│       │   │   ├── nauscopio-agent-orchestration.md  # OPS V1.6: coordinación, pruebas y relevo
+│       │   │   ├── nauscopio-agent-orchestration.md  # OPS V1.7: coordinación, pruebas y relevo
 │       │   │   ├── nauscopio-audit-code.md  # COD V11.2.3: código, SEO y accesibilidad
 │       │   │   ├── nauscopio-audit-content.md  # CNT V11.2.3: rigor y edición
 │       │   │   ├── nauscopio-debug-mirrors.md  # GOV V11.2.3: gobernanza y privacidad
@@ -117,7 +121,7 @@ nauscopio-antigravity-config/
 │           ├── mcp-assets-readonly.example.json  # Plantilla MCP filesystem 2.4.3, lectura confinada
 │           ├── README.md  # Guía de herramientas y límites de validación
 │           ├── requirements.txt  # Playwright 1.65.2, dependencia opcional
-│           ├── test_audit_nauscopio.py  # 18 pruebas offline del auditor
+│           ├── test_audit_nauscopio.py  # 23 pruebas offline del auditor
 │           ├── test_check_config_sync.py  # Regresiones del comprobador de sincronización
 │           ├── test_check_design_tokens.py  # 21 pruebas del verificador de diseño
 │           ├── test_stop_check.py  # Pruebas offline del hook Stop en proyectos ficticios

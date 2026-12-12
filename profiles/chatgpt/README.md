@@ -1,5 +1,7 @@
 # ChatGPT — Nauscopio
 
+**Edición pública del 12 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+
 Edición pública de las instrucciones personales R2 y del proyecto V1.5/R9, con el portable V11.2.3-R5. No es un volcado de la cuenta.
 
 - [Instrucciones personales R2](Instrucciones-personales-R2.txt): copiar a la personalización si se desea aplicar esta voz y metodología a todas las conversaciones.

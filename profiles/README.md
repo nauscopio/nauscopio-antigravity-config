@@ -1,6 +1,8 @@
 # Perfiles públicos de Nauscopio
 
-Edición saneada del 11-12-2026. El [núcleo común](../examples/nauscopio/README.md) contiene las reglas y skills reutilizables; no mantener tres fuentes normativas independientes.
+**Edición pública del 12 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+
+Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](../examples/nauscopio/README.md) contiene las reglas y skills reutilizables; no mantener tres fuentes normativas independientes.
 
 | Entorno | Entrada |
 | --- | --- |

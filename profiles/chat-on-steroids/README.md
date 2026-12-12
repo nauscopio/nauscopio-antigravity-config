@@ -1,6 +1,8 @@
 # Chat On Steroids — Nauscopio
 
-Perfil R9 y adaptador V1.6-R6, edición pública del 11-12-2026.
+**Edición pública del 12 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+
+Perfil R9 y adaptador V1.6-R6, sobre la edición saneada del 11-12-2026.
 
 - [AGENTS.md](AGENTS.md): entrada específica de CoS; no usar simultáneamente el AGENTS de Antigravity.
 - [Adaptador V1.6-R6](.agents/skills/nauscopio-on-steroids/SKILL.md) y cuatro referencias condicionadas: [continuidad](.agents/skills/nauscopio-on-steroids/references/continuidad-y-aislamiento.md), [modelos](.agents/skills/nauscopio-on-steroids/references/modelos-y-disponibilidad.md), [revisión](.agents/skills/nauscopio-on-steroids/references/revision-y-trabajadores.md) y [validación](.agents/skills/nauscopio-on-steroids/references/validacion-y-evidencias.md).

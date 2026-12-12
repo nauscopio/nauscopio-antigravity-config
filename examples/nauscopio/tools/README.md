@@ -1,5 +1,9 @@
 # Herramientas comunes de Nauscopio — edición pública
 
+## Cambios del 12 de diciembre de 2026
+
+El auditor compara esquema, servidor y puerto efectivo antes de contrastar las páginas del catálogo. La comprobación de entorno se ejecuta en test_stop_check.py. La pareja de prueba debe conservar las variables vacías de procesos posteriores. El auditor, el validador y el cierre mantienen sus códigos de salida.
+
 Python 3.10+; Node.js para sintaxis de JavaScript y las pruebas que lo requieren. Ejecutar desde la raíz de este proyecto de ejemplo (`examples/nauscopio/`). Los programas no publican ni modifican los candidatos.
 
 ## Validador estático y pruebas

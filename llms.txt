@@ -25,7 +25,7 @@
 - [Gemini web R1/R2](examples/nauscopio/README.md): perfiles global y Habilidad; no presumir acceso local.
 
 ## Núcleo común de Nauscopio (`examples/nauscopio/`)
-- [GOV](examples/nauscopio/.agents/rules/nauscopio-debug-mirrors.md) siempre; [COD](examples/nauscopio/.agents/rules/nauscopio-audit-code.md) técnica; [CNT](examples/nauscopio/.agents/rules/nauscopio-audit-content.md) contenido; [TRA](examples/nauscopio/.agents/rules/nauscopio-translation.md) traducción; [OPS](examples/nauscopio/.agents/rules/nauscopio-agent-orchestration.md) coordinación. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.6.
+- [GOV](examples/nauscopio/.agents/rules/nauscopio-debug-mirrors.md) siempre; [COD](examples/nauscopio/.agents/rules/nauscopio-audit-code.md) técnica; [CNT](examples/nauscopio/.agents/rules/nauscopio-audit-content.md) contenido; [TRA](examples/nauscopio/.agents/rules/nauscopio-translation.md) traducción; [OPS](examples/nauscopio/.agents/rules/nauscopio-agent-orchestration.md) coordinación. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.7.
 - [Regresiones](examples/nauscopio/docs/regresiones.md): casos técnicos y privacidad, según tarea.
 - [examples/nauscopio/AGENTS.md](examples/nauscopio/AGENTS.md): Reglas ligeras de proyecto (prevalecen sobre las globales).
 - [examples/nauscopio/DESIGN.md](examples/nauscopio/DESIGN.md): Identidad visual V1.1.0 en YAML + Markdown (tokens claro/oscuro/impresión, contraste AA, componentes `#p52-report`).

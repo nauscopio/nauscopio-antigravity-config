@@ -13,7 +13,8 @@ VERSION = "V11.2.3"
 HEADER = (
     "# NAUSCOPIO — Directivas IA "
     + VERSION
-    + "\n\nFuente maestra: cinco módulos (GOV/COD/CNT V11.2.3, TRA V1.0.1 y OPS V1.6) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.\n\n"
+    + " · OPS V1.7 · 12-12-2026"
+    + "\n\nFuente maestra: cinco módulos (GOV/COD/CNT V11.2.3, TRA V1.0.1 y OPS V1.7) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.\n\n"
 )
 
 parts = []

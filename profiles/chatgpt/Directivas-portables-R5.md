@@ -1,6 +1,6 @@
-# NAUSCOPIO — Directivas IA V11.2.3
+# NAUSCOPIO — Directivas IA V11.2.3 · OPS V1.7 · 12-12-2026
 
-Fuente maestra: cinco módulos (GOV/COD/CNT V11.2.3, TRA V1.0.1 y OPS V1.6) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.
+Fuente maestra: cinco módulos (GOV/COD/CNT V11.2.3, TRA V1.0.1 y OPS V1.7) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.
 
 # Gobernanza e Invariantes — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
 
@@ -326,9 +326,9 @@ Para cada comprobación registrar fecha, objeto/archivo/URL y versión, herramie
 
 ---
 
-# NAUSCOPIO — Orquestación y ejecución de agentes (OPS V1.6)
+# NAUSCOPIO — Orquestación y ejecución de agentes (OPS V1.7)
 
-03-12-2026. Complementa GOV, COD, CNT y TRA; no sustituye sus requisitos. GOV prevalece. No concede permisos adicionales.
+12-12-2026. Complementa GOV, COD, CNT y TRA; no sustituye sus requisitos. GOV prevalece. No concede permisos adicionales.
 
 ## OPS-01 — Estrategia proporcional [OBLIGATORIO]
 
@@ -392,7 +392,7 @@ Compactar o abrir sesión nueva solo en puntos de control coherentes tras guarda
 
 ## OPS-14 — Contexto mínimo por trabajador [OBLIGATORIO]
 
-Enviar encargos autosuficientes (objetivo, reglas, archivos, límites y pruebas) sin duplicar historiales completos. Un único escritor por archivo/fase.
+En cada encargo o continuación, transmitir objetivo, reglas aplicables, archivos, pruebas y todas las restricciones vigentes del usuario, incluidas las de escritura, red, publicación y nueva delegación. No depender del historial. Si no puede comprobarse que el destinatario recibió los límites antes de actuar, mantener el trabajo en la sesión autorizada o dejarlo pendiente. Un único escritor por archivo y fase.
 
 ## OPS-15 — Medición de eficiencia [OBLIGATORIO]
 
@@ -404,4 +404,4 @@ Elegir primero herramienta y permisos, después modelo y esfuerzo. Repartir entr
 
 ## OPS-17 — Mínimo privilegio y aislamiento técnico [OBLIGATORIO]
 
-Conceder solo rutas, operaciones y datos imprescindibles; un revisor no necesita escritura sobre originales, Git ni credenciales. Preferir solo lectura técnica o copias aisladas y saneadas (`GOV-10`). Las optimizaciones de herramientas no eluden `GOV-06`. Sin prueba esencial de aislamiento/privacidad en riesgo alto: `NO APTO`.
+Conceder solo rutas, operaciones y datos imprescindibles; un revisor no necesita escritura sobre originales, Git ni credenciales. Preferir solo lectura técnica o copias aisladas y saneadas (`GOV-10`). Para acreditar solo lectura, comprobar en la sesión que se evalúa una lectura permitida y una escritura denegada sobre un testigo autorizado en una copia de prueba, y contrastar el inventario y las huellas antes y después. Limitar la conclusión a los accesos ensayados. Las optimizaciones de herramientas no eluden `GOV-06`. Sin prueba esencial de aislamiento/privacidad en riesgo alto: `NO APTO`.

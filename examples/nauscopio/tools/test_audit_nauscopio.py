@@ -61,6 +61,62 @@ def make_valid_page(
 
 
 class AuditNauscopioTests(unittest.TestCase):
+
+    def test_catalogue_links_respect_origin(self):
+        page = "https://nauscopio.blogspot.com/p/base.html"
+        external = [
+            "https://www.supersonido.es/p/modelo", "//example.org/p/otro.html",
+            "https://nauscopio.blogspot.com.example.org/p/otro", "https://nauscopio.blogspot.com:8443/p/otro",
+            "mailto:/p/otro", "ftp://nauscopio.blogspot.com/p/otro",
+            "https://nauscopio.blogspot.com@example.org/p/otro",
+        ]
+        for href in external:
+            with self.subTest(href=href):
+                parsed = aud.analyze_page_html(page, '<a href="' + href + '">X</a>')
+                self.assertEqual(parsed.internal_p_links, [])
+
+    def test_catalogue_internal_broken_link_still_detected(self):
+        page = "https://nauscopio.blogspot.com/p/base.html"
+        missing = "https://nauscopio.blogspot.com/p/falta.html"
+        for href in ("/p/falta.html?m=1#x", missing, "//NAUSCOPIO.BLOGSPOT.COM/p/falta.html",
+                     "https://nauscopio.blogspot.com:443/p/falta.html", "falta.html", "../p/falta.html"):
+            with self.subTest(href=href):
+                parsed = aud.analyze_page_html(page, '<a href="' + href + '">X</a>')
+                self.assertEqual(parsed.internal_p_links, [missing])
+                issues, _ = aud.audit_cross_page([parsed], [page], check_orphans=False)
+                problems = [f for f in issues if f.rule_id=="CNT-06" and f.evidence==missing]
+                self.assertEqual(len(problems), 1)
+                self.assertEqual(problems[0].severity, "P1")
+
+    def test_origin_tracks_site_and_preserves_affiliate_checks(self):
+        page = "https://blog.example.org/p/base.html"
+        body = ('<a href="https://blog.example.org/p/interna.html">In</a>'
+                '<a href="https://otra.example/p/tienda?tag=uno">Ex</a>')
+        res = aud.analyze_page_html(page, body)
+        self.assertEqual(res.internal_p_links, ["https://blog.example.org/p/interna.html"])
+        self.assertTrue(any("tag" in str(f) for f in res.findings))
+
+    def test_sitemap_and_link_default_port_equivalence(self):
+        for scheme, port in (("https", 443), ("http", 80)):
+            with self.subTest(scheme=scheme):
+                site = f"{scheme}://blog.example.org:{port}"
+                source = site + "/p/base.html"
+                audit = aud.analyze_page_html(source, '<a href="/p/a.html">A</a>')
+                issues, _ = aud.audit_cross_page([audit], [source, site + "/p/a.html"], check_orphans=False)
+                self.assertFalse(any(f.rule_id == "CNT-06" for f in issues))
+
+    def test_scheme_change_is_not_a_broken_internal_link(self):
+        for scheme, other in (("https", "http"), ("http", "https")):
+            for port in ("", ":8181"):
+                with self.subTest(scheme=scheme, port=port):
+                    page = f"{scheme}://blog.example.org{port}/p/base.html"
+                    href = f"{other}://blog.example.org{port}/p/a.html?tag=uno"
+                    audit = aud.analyze_page_html(page, '<a href="' + href + '">A</a>')
+                    self.assertEqual(audit.internal_p_links, [])
+                    self.assertTrue(any("tag=uno" in f.evidence for f in audit.findings if f.evidence))
+                    if other == "http":
+                        self.assertTrue(any("http://" in f.message for f in audit.findings))
+
     def test_comment_stripping_avoids_false_positives(self) -> None:
         url = "https://nauscopio.blogspot.com/p/indice-informes-tecnicos.html"
         embargoed = """

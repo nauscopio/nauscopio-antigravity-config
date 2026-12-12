@@ -1,6 +1,6 @@
-# Nauscopio — Antigravity · perfil ligero R3 (03-12-2026)
+# Nauscopio — Antigravity · perfil ligero R3 (12-12-2026)
 
-Fuente maestra: `.agents/rules/`. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.6. GOV prevalece, incluidos plugins globales (base-workflow). GOV (`nauscopio-debug-mirrors.md`) está configurado como `always_on`; comprobar la carga efectiva; leer los demás módulos completos solo cuando la tarea los requiera, sin lecturas redundantes ni omitir cobertura.
+Fuente maestra: `.agents/rules/`. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.7. GOV prevalece, incluidos plugins globales (base-workflow). GOV (`nauscopio-debug-mirrors.md`) está configurado como `always_on`; comprobar la carga efectiva; leer los demás módulos completos solo cuando la tarea los requiera, sin lecturas redundantes ni omitir cobertura.
 - GOV: nauscopio-debug-mirrors.md (01–10).
 - COD: nauscopio-audit-code.md (01–08).
 - CNT: nauscopio-audit-content.md (01–07).

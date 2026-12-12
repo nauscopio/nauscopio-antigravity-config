@@ -1,4 +1,4 @@
-"""Acceso de Nauscopio CoS a la validación local de Antigravity. Solo lectura.
+"""Revisión 2026-12-12. Acceso de Nauscopio CoS a la validación local de Antigravity. Solo lectura.
 
 Desde la raíz de CoS: python tools/validate_local.py informe.html --check-js
 Para otra edición del mismo informe, añade --pair informe-en.html.
@@ -20,7 +20,7 @@ BUNDLED_MASTER = ROOT.parent.parent / "examples" / "nauscopio" / "tools"
 BACKUP = ROOT / "docs" / "candidatos"
 SNAPSHOT = {
     "validate_local.py": "0c8362d9b696dacb10717b7c4e50365e3bb9674bca199fbad1303fc2e2b75e90",
-    "test_validate_local.py": "83a8e86635fd546074b9e7c3a9589977fdcc8875bdbea0e0e51c4823cbe1078d",
+    "test_validate_local.py": "2f5513e7d08dcf100ac76ba1de5c92b674fa2191c0f5f46cec40de5e3c511a50",
 }
 
 

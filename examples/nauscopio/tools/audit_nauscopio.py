@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated technical, SEO, mirror, and catalog auditor for Nauscopio (V11.2.3).
+"""Automated technical, SEO, mirror, and catalog auditor for Nauscopio (V11.2.3, HTTP revision 2026-12-12).
 
 Zero-dependency core using Python 3.12 standard library, with optional
 Playwright support (`--browser`) for Desktop (1280x900) and Mobile (375x812)
@@ -159,11 +159,36 @@ def _has_class(attr_dict: dict[str, str], cls_name: str) -> bool:
     return cls_name in classes
 
 
+def _web_authority(parsed) -> str | None:
+    """Host y puerto efectivo para comparar enlaces HTTP del mismo sitio."""
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    host = parsed.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    if port is None or port == (443 if parsed.scheme == "https" else 80):
+        return host
+    return f"{host}:{port}"
+
+
+def _catalogue_key(url: str) -> str:
+    parsed = urlparse(url)
+    authority = _web_authority(parsed)
+    return normalize_url(parsed._replace(netloc=authority).geturl() if authority else url)
+
+
 class PageParser(HTMLParser):
     """Single-pass HTML parser extracting Nauscopio DOM, SEO, and catalog signals."""
 
-    def __init__(self) -> None:
+    def __init__(self, base_url: str = DEFAULT_BASE_URL, site_url: str | None = None) -> None:
         super().__init__(convert_charrefs=True)
+        self.base_url = base_url
+        site = urlparse(site_url or base_url)
+        self.site = (site.scheme, _web_authority(site))
         self.html_lang: str = ""
         self.p52_lang: str = ""
         self.canonical: str = ""
@@ -289,16 +314,12 @@ class PageParser(HTMLParser):
             if ad.get("id") == "p52-lang-toggle":
                 self.lang_toggle_href = href
             if href:
-                parsed = urlparse(href)
-                if parsed.path.startswith("/p/") or (
-                    parsed.netloc.lower() == "nauscopio.blogspot.com"
-                    and parsed.path.startswith("/p/")
-                ):
-                    self.internal_p_links.append(href)
-                if parsed.scheme in ("http", "https") and parsed.netloc.lower() not in (
-                    "",
-                    "nauscopio.blogspot.com",
-                ):
+                parsed = urlparse(urljoin(self.base_url, href))
+                authority = _web_authority(parsed)
+                internal = authority is not None and (parsed.scheme, authority) == self.site
+                if internal and parsed.path.startswith("/p/") and not href.startswith(("#", "?")):
+                    self.internal_p_links.append(parsed.geturl())
+                if parsed.scheme in ("http", "https") and not internal:
                     qs = parse_qs(parsed.query)
                     bad_params = [k for k in qs if k.lower() == "tag" or k.lower().startswith("utm_")]
                     if bad_params:
@@ -420,7 +441,7 @@ def analyze_page_html(
         return audit
 
     cleaned = strip_html_comments(html)
-    parser = PageParser()
+    parser = PageParser(audit.final_url, audit.url)
     parser.feed(cleaned)
     parser.close()
 
@@ -437,7 +458,7 @@ def analyze_page_html(
     audit.indice_cards = parser.indice_cards
     audit.lang_toggle_href = parser.lang_toggle_href
     audit.internal_p_links = [
-        normalize_url(urljoin(audit.final_url, link)) for link in parser.internal_p_links
+        _catalogue_key(link) for link in parser.internal_p_links
     ]
 
     if parser.filter_pills_texts:
@@ -734,7 +755,7 @@ def audit_cross_page(
     sync_rows: list[dict[str, Any]] = []
 
     page_map: dict[str, PageAudit] = {normalize_url(p.url): p for p in pages}
-    sitemap_set: set[str] = {normalize_url(u) for u in (sitemap_urls or [p.url for p in pages])}
+    sitemap_set: set[str] = {_catalogue_key(u) for u in (sitemap_urls or [p.url for p in pages])}
 
     front_by_lang: dict[str, PageAudit] = {}
     for p in pages:

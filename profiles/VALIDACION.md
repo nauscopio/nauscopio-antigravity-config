@@ -1,3 +1,45 @@
+# Comprobaciones de la edición pública · 12-12-2026
+
+## Base y alcance
+
+La referencia de partida es [c152b34](https://github.com/nauscopio/nauscopio-antigravity-config/tree/c152b34f6ef2b5e8a6ff9de0bf1c3f5b880b7340). Se cotejaron los 75 archivos de aquel árbol. Los resultados del 12 de diciembre corresponden a la edición saneada preparada sobre esa base y, donde se indica, a réplicas locales. El identificador de partida no identifica estos cambios.
+
+Se mantienen GOV/COD/CNT V11.2.3 y TRA V1.0.1. [OPS V1.7](../examples/nauscopio/.agents/rules/nauscopio-agent-orchestration.md) exige transmitir los límites del encargo en cada continuación y comprobar los permisos antes de afirmar que existe aislamiento. El nombre del adaptador CoS V1.6-R6 pertenece a otra serie. R3 y R5 identifican los empaquetados del mismo texto normativo. Su SHA-256 en UTF-8 con LF es `3e5edd8ccf0f7322a7a434e76baae5b9960476eb37c834cdc79afe01d86d0cfb`.
+
+## Evidencia de la consolidación del 12 de diciembre
+
+| Base ensayada | Resultado | Alcance |
+| --- | --- | --- |
+| [Ejemplo público](../examples/nauscopio/README.md) | 71/71 | Auditor HTTP 23, validación local 33, Stop 8 y sincronización 7. Sin las cuatro fuentes de diseño. |
+| [Perfil CoS distribuible](chat-on-steroids/README.md) | 67/67 | Incluye pruebas compartidas y selección del motor incluido en el árbol público. |
+| Réplica del maestro con fuentes de diseño | 92/92 | Incluye las 21 pruebas de diseño. Esas fuentes externas no se redistribuyen aquí. |
+| Orden de ejecución en Windows | 9/9 en cada orden | Stop y el caso de validación que afectaba al entorno. Los siete fallos previos dejaron de reproducirse en los dos órdenes ensayados. |
+| Réplica CoS local | 66/66 | Perfil local con selección de motor distinta de la edición pública. |
+| Catálogo de prueba antes y después | 48 avisos indebidos reducidos a 0 | 17 URL externas distintas. Se conserva la detección de un destino interno ausente. Se comparan esquema, host y puerto efectivo. |
+
+Los grupos comparten casos. No se suman. El recuento del catálogo procede de una muestra local, no de un rastreo completo ni de una garantía sobre todos los enlaces. Las baterías anteriores se conservan al cerrar la documentación porque sus programas y pruebas no han cambiado.
+
+## Reproducción y cierre documental
+
+Con Python, Node.js y Git disponibles, ejecutar desde `examples/nauscopio` en una copia de trabajo Git completa.
+
+```text
+python -B -m unittest -b tools.test_audit_nauscopio tools.test_validate_local tools.test_stop_check tools.test_check_config_sync
+python -B tools/check_config_sync.py --public ../..
+```
+
+Desde `profiles/chat-on-steroids`, ejecutar `python -B -m unittest -b tools.test_validate_local` sin fijar `NAUSCOPIO_MASTER` para comprobar la selección del motor incluido. Para [diseño](../examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan), preparar aparte las cuatro fuentes fijadas.
+
+En el cierre se cotejaron el inventario, las reglas, las huellas de los portables y el contenido extraído. Se reprodujo el portable en una copia temporal y se repitieron las siete pruebas de sincronización y la selección del motor CoS. Se excluyeron del paquete los registros de trabajo, perfiles de cuenta, rutas privadas, respaldos y experimentos. La revisión de privacidad incluyó texto, comentarios y metadatos. Ninguna búsqueda de patrones garantiza ausencia universal de secretos.
+
+La coincidencia de archivos no demuestra la instalación de instrucciones en aplicaciones, la ejecución automática de hooks, el aislamiento de revisores ni la publicación de páginas. COD-07.C sigue comprobando coincidencia de las etiquetas de idioma sin distinguir mayúsculas. Una diferencia de región puede activar el P2 interno sin demostrar por sí sola un error de HTML.
+
+---
+
+# Archivo histórico del 11 de diciembre
+
+Se conserva a continuación el registro anterior con sus propias bases, versiones, herramientas y límites. Sus cifras corresponden a aquellas revisiones.
+
 # Comprobaciones de la edición pública · 11-12-2026
 
 ## Evidencia histórica de la primera edición (c4d8b15)

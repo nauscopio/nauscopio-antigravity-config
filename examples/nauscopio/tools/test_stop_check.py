@@ -1,6 +1,8 @@
 """Offline Stop hook regression fixtures; never modify a real project."""
 from pathlib import Path
 import json
+import os
+import sys
 import shutil
 import subprocess
 import tempfile
@@ -79,6 +81,27 @@ class StopHookTests(unittest.TestCase):
         result = self.hook()
         self.assertEqual(result["decision"], "continue")
         self.assertIn("Design verification failed or incomplete", result["reason"])
+
+
+class EntornoWindows(unittest.TestCase):
+    def test_entorno_despues_de_validar_js(self):
+        # Reproduce la variable vacía sin depender de un nombre o de una ruta de usuario.
+        program = """
+import os, sys, subprocess, unittest
+from tools.test_validate_local import ValidateLocalTests
+test = ValidateLocalTests('test_module_y_no_ejecucion_js_y_salidas_sin_acceso')
+r = unittest.TestResult()
+test.run(r)
+if not r.wasSuccessful() or r.skipped:
+    sys.exit(3)
+child = 'import os,sys;sys.exit(0 if os.getenv("NAUSCOPIO_EMPTY_PROBE") == "" else 4)'
+sys.exit(subprocess.run([sys.executable,'-B','-c',child]).returncode)
+"""
+        env = dict(os.environ, NAUSCOPIO_EMPTY_PROBE="")
+        result = subprocess.run([sys.executable, "-B", "-c", program], env=env, cwd=Path(__file__).resolve().parents[1],
+                                capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, "El proceso hijo debe conservar la variable vacía")
+
 
 if __name__ == "__main__":
     unittest.main()

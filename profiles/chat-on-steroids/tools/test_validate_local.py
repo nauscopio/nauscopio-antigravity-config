@@ -1,6 +1,8 @@
 """Pruebas de Antigravity sobre la entrada local, más regresiones propias de CoS."""
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from functools import partial
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -71,7 +73,8 @@ class LocalIntegration(unittest.TestCase):
                           '<script type="module">export default 7</script>'
                           '<script>require("fs").writeFileSync(process.env.NAUSCOPIO_TEST_MARKER,"x")</script>')
         # El HTML de prueba no debe exponer la ruta privada del directorio temporal.
-        with patch.dict("os.environ", {"NAUSCOPIO_TEST_MARKER": str(marker)}):
+        child_env = dict(os.environ, NAUSCOPIO_TEST_MARKER=str(marker))
+        with patch.object(local.subprocess, "run", partial(subprocess.run, env=child_env)):
             self.assertEqual(self.command(page, '--check-js')[0], 0)
         self.assertFalse(marker.exists())
         for kind, code in [('module', 'with ({}) {}'), ('text/ecmascript', 'const a = ;')]:
@@ -207,9 +210,9 @@ class LocalIntegration(unittest.TestCase):
         (bundled / "validate_local.py").write_text("# public master", encoding="utf-8")
         explicit = self.folder / "explicit"
         with patch.object(local, "BUNDLED_MASTER", bundled):
-            with patch.dict("os.environ", {}, clear=True):
+            with patch.object(os, "environ", {}):
                 self.assertEqual(local.source_directory(), bundled)
-            with patch.dict("os.environ", {"NAUSCOPIO_MASTER": str(explicit)}):
+            with patch.object(os, "environ", dict(os.environ, NAUSCOPIO_MASTER=str(explicit))):
                 self.assertEqual(local.source_directory(), explicit.resolve() / "tools")
 
     def test_bad_snapshot_and_self_reference(self):
@@ -220,7 +223,7 @@ class LocalIntegration(unittest.TestCase):
         with patch.object(local, "BACKUP", fake):
             with self.assertRaises(OSError):
                 local.load_source(fake, "validate_local")
-        with patch.dict("os.environ", {"NAUSCOPIO_MASTER": str(local.ROOT)}):
+        with patch.object(os, "environ", dict(os.environ, NAUSCOPIO_MASTER=str(local.ROOT))):
             with self.assertRaises(OSError):
                 local.source_directory()
 
