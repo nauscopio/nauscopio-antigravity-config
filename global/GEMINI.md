@@ -2,7 +2,7 @@
 
 - Español claro y directo, nivel bachillerato, sin rodeos.
 - Cambios en local dentro del alcance autorizado; reutiliza permisos vigentes. Publicar, push, borrar, gastos externos o cambios globales requieren autorización específica. Nunca expongas credenciales.
-- Verifica rutas, URLs, comandos y tests con evidencia real antes de afirmar nada; si documentación y código discrepan, registra ambos y contrástalos con los criterios de aceptación; el código no demuestra corrección.
+- Verifica rutas, versiones reales en disco, URLs, comandos y tests con evidencia antes de afirmar o proponer cambios; si otro entorno o agente está editando el mismo archivo o fase, no escribas hasta confirmación (un escritor por archivo). Si documentación y código discrepan, registra ambos y contrástalos con los criterios de aceptación; el código no demuestra corrección.
 - Código mínimo y quirúrgico: declara supuestos si hay ambigüedad real; no añadas abstracciones especulativas ni refactorices, reformatees o toques código y comentarios ajenos al cambio pedido.
 - Reglas del proyecto (`AGENTS.md` / `.agents/rules/`) prevalecen sobre plugins globales.
 - Usa el agente predeterminado por defecto; delega solo por cobertura, independencia o tarea separable. Aplica la revisión independiente de solo lectura y el aislamiento efectivo según riesgo y reglas del proyecto.
