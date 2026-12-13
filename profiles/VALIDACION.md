@@ -1,3 +1,18 @@
+# Incorporación pública experimental de Codex · 13-12-2026
+
+Base del repositorio: [cfed9f4](https://github.com/nauscopio/nauscopio-antigravity-config/tree/cfed9f4f9c952905d1c70a533a8abd73cf7c748e). Se añade [Nauscopio-Codex R1.3](codex/README.md) como instantánea experimental separada, con OPS V1.6 congelado. No se actualizan las reglas ni los perfiles operativos del núcleo OPS V1.7. El dictamen histórico es APTO CON RESERVAS para revisión local restringida v1 y NO APTO para activación general y delegación v2. Los registros privados no se publican. Las pruebas de otras plataformas que siguen corresponden a sus ediciones originales.
+
+## Controles de la incorporación
+
+- VERIFICADO: 39 archivos técnicos idénticos byte a byte a la candidata original; 44 archivos en el perfil y 43 huellas SHA-256 públicas comprobadas (manifiesto excluido).
+- VERIFICADO: `python -B -X utf8 examples/nauscopio/tools/check_config_sync.py --public .` devuelve 0, sin discrepancias ni incompletas; 119 archivos inventariados, enlaces locales y portables coherentes.
+- VERIFICADO: en raíz Git desechable, Python 3.12.16, `python -I -B -X utf8 .codex/nauscopio.py --check` y `--verify`, salidas 0; `python -I -B -X utf8 pruebas/test_adaptador.py -v`, 21 pruebas superadas, una omitida (requiere PowerShell 7 disponible en PATH), ninguna fallida. NO EJECUTADO: ensayos nativos de modelos, esquemas externos y pruebas de producción en esta incorporación. En otra copia Git desechable se ejecutaron 65/65 pruebas de los validadores, auditor, Stop de Antigravity y sincronización de la instantánea, con Node.js 26.15.0; no incluye las pruebas de diseño ni acredita activación del hook en Codex.
+- GOV-10/REG-25: inspección local del texto completo de los 44 archivos nuevos y cuatro documentos modificados, incluidas definiciones de hooks, comentarios, metadatos y fixtures; cotejo de patrones de credenciales, correos y rutas. Las coincidencias corresponden a identidad editorial pública, expresiones regulares o datos de prueba ficticios; no se detectaron valores sensibles reales. No se incluyen binarios, archivos comprimidos, registros operativos ni datos privados. No es una certificación universal de privacidad.
+
+- Revisión independiente de la distribución pública (CoS, solo lectura por alcance asignado): APTO para publicación documental, sin P0/P1 detectados; cobertura de los 44 archivos del perfil por lectura y filtrado de sus textos, con inspección contextual de coincidencias de privacidad. Se resolvieron dos reservas documentales (banco sintético v2 y plantilla MCP externa). No es una nueva ejecución nativa de R1.3. El intento separado de revisión mediante Codex CLI 0.172.0 con sandbox read-only no permitió siquiera la lectura de la candidata: SIN ACCESO para esa revisión; el testigo de escritura siguió ausente. No se acredita aislamiento técnico del revisor CoS ni una auditoría semántica exhaustiva de todas las líneas. El dictamen documental no modifica el dictamen operativo restringido de Codex.
+
+---
+
 # Comprobaciones de la edición pública · 12-12-2026
 
 ## Base y alcance

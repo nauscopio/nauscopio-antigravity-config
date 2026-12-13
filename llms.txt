@@ -1,6 +1,6 @@
 # nauscopio-antigravity-config
 
-> Configuración pública de Antigravity/Gemini, ChatGPT y Chat On Steroids para Nauscopio: núcleo común, perfiles por plataforma, skills editoriales y de diseño y validadores deterministas. Edición saneada; cargar solo lo necesario.
+> Configuración pública de Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental para Nauscopio: núcleo común, perfiles por plataforma, skills editoriales y de diseño y validadores deterministas. Edición saneada; cargar solo lo necesario.
 
 ## Reglas de lectura para agentes
 - Carga solo los archivos relevantes para la tarea actual; no leas el repositorio entero por rutina.
@@ -23,6 +23,7 @@
 - [ChatGPT R2/R9](profiles/chatgpt/README.md): instrucciones personales, proyecto y [portable R5](profiles/chatgpt/Directivas-portables-R5.md) (mismo cuerpo que R3; elegir una sola copia).
 - [Chat On Steroids R9](profiles/chat-on-steroids/README.md): AGENTS específico, [adaptador V1.6-R6](profiles/chat-on-steroids/.agents/skills/nauscopio-on-steroids/SKILL.md), cuatro referencias y [validador](profiles/chat-on-steroids/tools/README.md).
 - [Gemini web R1/R2](examples/nauscopio/README.md): perfiles global y Habilidad; no presumir acceso local.
+- [Codex R1.3 experimental](profiles/codex/README.md): perfil congelado (OPS V1.6), [AGENTS.override.md](profiles/codex/AGENTS.override.md), [hooks](profiles/codex/.codex/hooks.json), [adaptador](profiles/codex/.codex/nauscopio.py) y [pruebas offline](profiles/codex/pruebas/test_adaptador.py). Solo revisión v1 restringida; no activar en la raíz de distribución ni mezclar reglas con OPS V1.7.
 
 ## Núcleo común de Nauscopio (`examples/nauscopio/`)
 - [GOV](examples/nauscopio/.agents/rules/nauscopio-debug-mirrors.md) siempre; [COD](examples/nauscopio/.agents/rules/nauscopio-audit-code.md) técnica; [CNT](examples/nauscopio/.agents/rules/nauscopio-audit-content.md) contenido; [TRA](examples/nauscopio/.agents/rules/nauscopio-translation.md) traducción; [OPS](examples/nauscopio/.agents/rules/nauscopio-agent-orchestration.md) coordinación. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.7.

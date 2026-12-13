@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SessionStart",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SessionStart",
+            "timeout": 5,
+            "statusMessage": "Nauscopio R1.3 · SessionStart",
+            "additionalContextLimit": 512
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SubagentStart",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SubagentStart",
+            "timeout": 5,
+            "statusMessage": "Nauscopio R1.3 · SubagentStart",
+            "additionalContextLimit": 512
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook Stop da4928edd728d28016325135a856519e337f244170e281e01960bbfb45df9685",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook Stop da4928edd728d28016325135a856519e337f244170e281e01960bbfb45df9685",
+            "timeout": 12,
+            "statusMessage": "Nauscopio R1.3 · Stop"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook PreToolUse",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys;abort=lambda s: (print(s,file=sys.stderr),sys.exit(2)) if sys.argv[-1]=='PreToolUse' else sys.exit(s);d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio: falta la raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024);(p.parent.exists() and safe(p.parent) and p.exists() and safe(p)) or abort('Nauscopio: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='0b47fee7420d2ce8be3f999cc90121cdccb275b85bb3bfd0902cd3c7c05272ec') or abort('Nauscopio: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook PreToolUse",
+            "timeout": 5,
+            "statusMessage": "Nauscopio R1.3 · PreToolUse"
+          }
+        ],
+        "matcher": "^(?:Agent|(?:(?:multi_agent_v1|collaboration)[./]?)?spawn_agent|(?:multi_agent_v1[./]?)?send_input|(?:collaboration[./]?)?followup_task|collaboration[./]?send_message)$"
+      }
+    ]
+  }
+}

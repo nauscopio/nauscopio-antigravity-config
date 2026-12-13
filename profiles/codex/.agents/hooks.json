@@ -1,0 +1,12 @@
+{
+  "nauscopio-stop-check": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./.agents/hooks/stop-check.mjs",
+        "timeout": 60
+      }
+    ]
+  }
+}

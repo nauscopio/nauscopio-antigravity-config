@@ -1,0 +1,821 @@
+"""Comprobaciones estáticas de archivos locales de Nauscopio, sin red."""
+
+import argparse
+from collections import Counter
+from html.parser import HTMLParser
+from html import unescape
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from urllib.parse import parse_qsl, unquote, urlsplit
+from xml.etree import ElementTree
+
+
+SVG_NS = "{http://www.w3.org/2000/svg}"
+XLINK_HREF = "{http://www.w3.org/1999/xlink}href"
+VOID_TAGS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img",
+    "input", "link", "meta", "param", "source", "track", "wbr",
+})
+ARTICLE_TYPES = frozenset({"TechArticle", "Article", "BlogPosting", "CollectionPage", "WebPage"})
+JS_MIME = re.compile(
+    r"^(?:(?:text|application)/(?:x-)?(?:javascript|ecmascript)|text/(?:javascript1\.[0-5]|jscript|livescript))$",
+    re.IGNORECASE,
+)
+FRAGMENT_URL = re.compile(r"""url\(\s*['"]?#([^\s'")]+)['"]?\s*\)""")
+JSDELIVR_UNPINNED = re.compile(r"cdn\.jsdelivr\.net/[^\s\"'<>]*@(?:main|latest)(?:[/?#\"'\s<>]|$)", re.IGNORECASE)
+JSDELIVR_NAUSCOPIO = re.compile(r"cdn\.jsdelivr\.net/gh/nauscopio/nauscopio-assets(?:@([^/?#\"'\s<>]*)|([/?#\"'\s<>]|$))", re.IGNORECASE)
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
+AFFILIATE_OR_UTM = re.compile(r"(?:\?|&)(?:tag=|utm_)", re.IGNORECASE)
+DRAFT_TODO = re.compile(r"\bTODO\b")
+DRAFT_PENDING = re.compile(r"pendiente de redactar", re.IGNORECASE)
+XML_LINE_COMMENT = re.compile(r"(?:^|[\s;])//")
+URL_SCHEME = re.compile(r"https?://", re.IGNORECASE)
+EMBARGO_MARKERS = ("DESCOMENTAR AL PUBLICAR", "UNCOMMENT WHEN PUBLISHING")
+PRIVATE_PATH = re.compile(
+    r"(?:"
+    r"file:///[A-Za-z]:/[^\s\"'<>`]+"
+    r"|(?<![A-Za-z0-9_])[A-Za-z]:[\\/]+Users[\\/]+(?!<|&lt;|tu-|your-|usuario\b|user\b)[^\s\"'<>`]+"
+    r"|(?<![A-Za-z0-9_])/(?:Users|home)/(?!<|&lt;|tu-|your-|usuario\b|user\b)[A-Za-z0-9._-]+/"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _reject_json_constant(_value):
+    raise ValueError("Constante JSON no admitida (NaN/Infinity)")
+
+
+def sanitize_findings(findings):
+    """Evita volcar rutas locales privadas en los mensajes de diagnóstico."""
+    cleaned = []
+    for item in findings:
+        if item.startswith("GOV-10: posible ruta local privada"):
+            cleaned.append("GOV-10: posible ruta local privada (valor omitido)")
+        elif private_path_present(item):
+            code = item.partition(":")[0]
+            prefix = code if re.fullmatch(r"[A-Z]+-\d+", code) else "GOV-10"
+            cleaned.append(f"{prefix}: dato con ruta privada omitido")
+        else:
+            cleaned.append(item)
+    return cleaned
+
+
+CSS_URL_FUNC = re.compile(r"""url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s'"]+))\s*\)""", re.IGNORECASE)
+QUOTED_LITERAL = re.compile(r'"([^"]+)"|\'([^\']+)\'')
+
+
+def check_jsdelivr_url(url, findings, *, label=None):
+    parsed = urlsplit(url.strip())
+    if (parsed.hostname or "").lower() != "cdn.jsdelivr.net":
+        return
+    path = parsed.path
+    suffix = f" ({label})" if label else ""
+    if re.search(r"@(?:main|latest)(?:/|$)", path, re.IGNORECASE):
+        findings.append(f"GOV-04: URL jsDelivr sin SHA completo{suffix}")
+    m = re.match(r"^/gh/nauscopio/nauscopio-assets(?:@([^/]*)|(?=/|$))", path, re.IGNORECASE)
+    if m:
+        ref = m.group(1)
+        if ref is None or ref == "":
+            findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres (falta @sha){suffix}")
+        elif ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
+            findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres{suffix}")
+
+
+COMPOUND_ASSET_URLS_V2 = True
+STRICT_BASE_V1 = True
+
+
+def _extract_attr_urls(attr_name, attr_val):
+    ns, _, local = attr_name.rpartition("}")
+    local_low = local.lower()
+    if local_low == "style":
+        return [m.group(1) or m.group(2) or m.group(3) for m in CSS_URL_FUNC.finditer(attr_val)]
+    if local_low in ("srcset", "imagesrcset"):
+        # A URL can contain commas (data URI, query). A comma at the end of
+        # its token or after a descriptor terminates a candidate.
+        urls = []
+        position = 0
+        while position < len(attr_val):
+            match = re.compile(r"[^\s,]\S*").search(attr_val, position)
+            if not match:
+                break
+            url = match.group()
+            urls.append(url.rstrip(","))
+            position = match.end()
+            if not url.endswith(","):
+                comma = attr_val.find(",", position)
+                if comma < 0:
+                    break
+                position = comma + 1
+        return urls
+    if local_low.startswith("expr:") or "expr" in ns.lower():
+        urls = []
+        for m in QUOTED_LITERAL.finditer(attr_val):
+            lit = (m.group(1) or m.group(2) or "").strip()
+            if lit:
+                urls.append(lit)
+        return urls or [attr_val.strip()]
+    return [attr_val.strip()]
+
+
+def _check_attr_jsdelivr(tag, attr_name, attr_val, findings, *, line=None):
+    urls = _extract_attr_urls(attr_name, attr_val)
+    local_name = attr_name.rsplit("}", 1)[-1]
+    loc = f" L{line}" if line is not None else ""
+    for idx, url in enumerate(urls, 1):
+        if "cdn.jsdelivr.net" in url.lower():
+            pos = f"#{idx}" if len(urls) > 1 else ""
+            check_jsdelivr_url(url, findings, label=f"<{tag} {local_name}{pos}>{loc}")
+
+
+def check_jsdelivr(text, findings):
+    for match in JSDELIVR_UNPINNED.finditer(text):
+        findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
+    for match in JSDELIVR_NAUSCOPIO.finditer(text):
+        ref = match.group(1)
+        if ref is None or ref == "":
+            findings.append("GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres (falta @sha)")
+        elif ref.lower() not in ("main", "latest") and not FULL_SHA.match(ref):
+            findings.append(f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres ({match.group(0).strip()})")
+
+
+# Match absolute drive paths beyond Users, excluding documented placeholders.
+ABSOLUTE_WINDOWS_PATH = re.compile(
+    r"(?<![A-Za-z0-9_])(?:[A-Za-z]:[\\/]+)(?!<|&lt;|RUTA(?:[\\/]|$)|ruta(?:[\\/]|$))"
+    r"""[^ \t\r\n"'<>]+""", re.IGNORECASE
+)
+
+
+# UNC paths and file URLs are local references, not ordinary HTTPS URLs.
+NETWORK_LOCAL_PATH = re.compile(
+    r"""(?<![A-Za-z0-9_\\])\\{2,}[^\\/\s"'<>\x60]+[\\/]+[^\\/\s"'<>\x60]+"""
+    r"""|(?<![A-Za-z0-9_])file://[^\s"'<>\x60]+""", re.IGNORECASE
+)
+
+
+def private_path_present(text):
+    decoded = unescape(text)
+    # The original Users pattern has explicit placeholder exemptions. Preserve them.
+    for value in (text, decoded):
+        if PRIVATE_PATH.search(value) or NETWORK_LOCAL_PATH.search(value):
+            return True
+        for match in ABSOLUTE_WINDOWS_PATH.finditer(value):
+            candidate = match.group()
+            tail = re.sub(r"^[A-Za-z]:[\\/]+", "", candidate)
+            if re.match(r"Users[\\/]+", tail, re.I):
+                # Respect the intentional Users placeholder exemptions above.
+                continue
+            if re.match(r"(?:ruta|path|example|ejemplo|placeholder)(?:[\\/]|$)", tail, re.I):
+                continue
+            return True
+    return False
+
+
+def check_private_paths(text, findings):
+    if private_path_present(text):
+        marker = "GOV-10: posible ruta local privada (valor omitido)"
+        if marker not in findings:
+            findings.append(marker)
+
+
+def css_delimiters(code):
+    """Balance léxico de {}, () y [] en CSS; omite cadenas, escapes y comentarios."""
+    stack = []
+    pairs = {"}": "{", ")": "(", "]": "["}
+    quote = None
+    comment = False
+    index = 0
+    length = len(code)
+    while index < length:
+        char = code[index]
+        if comment:
+            if code.startswith("*/", index):
+                comment = False
+                index += 2
+            else:
+                index += 1
+            continue
+        if quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = None
+            index += 1
+            continue
+        if code.startswith("/*", index):
+            comment = True
+            index += 2
+            continue
+        if char in "\"'":
+            quote = char
+        elif char == "\\":
+            index += 2
+            continue
+        elif char in "{([":
+            stack.append(char)
+        elif char in "})]":
+            if not stack or stack.pop() != pairs[char]:
+                return f"cierre {char!r} fuera de orden en posición {index}"
+        index += 1
+    if quote or comment:
+        return "cadena o comentario sin cerrar"
+    return f"delimitadores sin cerrar: {''.join(stack)}" if stack else None
+
+
+def _collect_article_meta(obj, languages, versions, findings=None):
+    if isinstance(obj, list):
+        for item in obj:
+            _collect_article_meta(item, languages, versions, findings)
+        return
+    if not isinstance(obj, dict):
+        return
+    if "@graph" in obj:
+        _collect_article_meta(obj["@graph"], languages, versions, findings)
+    if "@type" not in obj:
+        return
+    types = obj.get("@type", [])
+    if not isinstance(types, list):
+        types = [types]
+    if any(not isinstance(t, str) for t in types):
+        if findings is not None:
+            findings.append("COD-07: @type de JSON-LD contiene un tipo no válido")
+        return
+    if any(t in ARTICLE_TYPES for t in types):
+        in_lang = obj.get("inLanguage")
+        if isinstance(in_lang, str) and in_lang.strip():
+            languages.add(in_lang.strip().lower().split("-")[0])
+        ver = obj.get("version")
+        if ver is not None and str(ver).strip():
+            versions.add(str(ver).strip())
+
+
+class SvgChecks:
+    def __init__(self):
+        self.ids = Counter()
+        self.svg_ids = set()
+        self.references = set()
+        self.findings = []
+
+    def inspect(self, tag, attrs, in_svg):
+        identifier = attrs.get("id")
+        if identifier:
+            self.ids[identifier] += 1
+            if in_svg:
+                self.svg_ids.add(identifier)
+        if not in_svg:
+            return
+        if tag == "svg" and attrs.get("height", "").lower() == "auto":
+            self.findings.append('REG-03: SVG con height="auto"')
+        for name, value in attrs.items():
+            if name in ("href", "xlink:href", XLINK_HREF) and value.startswith("#"):
+                self.references.add(value[1:])
+            if name in ("aria-labelledby", "aria-describedby", "aria-controls"):
+                self.references.update(value.split())
+            self.references.update(FRAGMENT_URL.findall(value))
+
+    def results(self):
+        for identifier in sorted(self.svg_ids):
+            if self.ids[identifier] > 1:
+                self.findings.append(f"REG-22: ID SVG duplicado: {identifier}")
+        for identifier in sorted(self.references - self.ids.keys()):
+            self.findings.append(f"REG-22: referencia SVG sin destino: #{identifier}")
+        return sanitize_findings(self.findings)
+
+
+class HtmlChecksParser(HTMLParser):
+    def __init__(self, checks):
+        super().__init__()
+        self.checks = checks
+        self.svg_depth = 0
+        self.svg_count = 0
+        self.style_count = 0
+        self.external_scripts = 0
+        self.in_script = False
+        self.in_style = False
+        self.in_json_ld = False
+        self.in_inline_js = False
+        self.js_is_module = False
+        self.script_line = 0
+        self.json_ld_chunks = []
+        self.js_chunks = []
+        self.inline_js_blocks = []
+        self.style_chunks = []
+        self.style_line = 0
+        self.anchor_targets = []
+        self.aria_targets = []
+        self.tag_stack = []
+        self.img_srcs = []
+        self.json_ld_objects = []
+        self.json_ld_incomplete = False
+        self.html_languages = set()
+        self.json_ld_languages = set()
+        self.versions = set()
+        self.root_lang = None
+        self.h1_count = 0
+
+    def _add_html_lang(self, value):
+        if isinstance(value, str) and value.strip():
+            norm = value.strip().lower()
+            self.html_languages.add(norm.split("-")[0])
+            self.root_lang = norm
+
+    def handle_starttag(self, tag, attrs):
+        attr_map = {key.lower(): (value or "") for key, value in attrs}
+        line = self.getpos()[0]
+        if len(attr_map) != len(attrs):
+            self.checks.findings.append(f"COD-03: atributos HTML duplicados en <{tag}> (L{line})")
+
+        if tag == "html" and attr_map.get("lang"):
+            self._add_html_lang(attr_map["lang"])
+        if attr_map.get("id") == "p52-report" and attr_map.get("lang"):
+            self._add_html_lang(attr_map["lang"])
+        if tag == "h1":
+            self.h1_count += 1
+
+        if tag == "svg":
+            self.svg_depth += 1
+            self.svg_count += 1
+        elif tag == "script":
+            self.in_script = True
+            self.script_line = line
+            if "src" in attr_map:
+                if not attr_map["src"].strip():
+                    self.checks.findings.append(f"COD-03: src de <script> vacío (L{line})")
+                else:
+                    self.external_scripts += 1
+            else:
+                script_type = attr_map.get("type", "").partition(";")[0].strip().lower()
+                if script_type == "application/ld+json":
+                    self.in_json_ld = True
+                    self.json_ld_chunks = []
+                elif script_type in ("", "module") or JS_MIME.match(script_type):
+                    self.in_inline_js = True
+                    self.js_is_module = (script_type == "module")
+                    self.js_chunks = []
+        elif tag == "style":
+            self.in_style = True
+            self.style_count += 1
+            self.style_chunks = []
+            self.style_line = line
+
+        self.checks.inspect(tag, attr_map, self.svg_depth > 0)
+
+        if self.svg_depth == 0:
+            for attr in ("aria-labelledby", "aria-describedby", "aria-controls"):
+                if attr_map.get(attr):
+                    self.aria_targets.extend(attr_map[attr].split())
+
+        for attr_name, attr_val in attr_map.items():
+            if "cdn.jsdelivr.net" in attr_val.lower():
+                _check_attr_jsdelivr(tag, attr_name, attr_val, self.checks.findings, line=line)
+
+        if tag == "img":
+            src = attr_map.get("src", "").strip()
+            self.img_srcs.append(src)
+            if not src or src.lower() in ("null", "undefined"):
+                self.checks.findings.append("COD-03: <img> sin src válido")
+            if "alt" not in attr_map:
+                self.checks.findings.append("COD-03: <img> sin atributo alt")
+        elif tag == "a":
+            href = attr_map.get("href", "").strip()
+            if href.startswith("#") and len(href) > 1:
+                self.anchor_targets.append(unquote(href[1:]))
+            if attr_map.get("target", "").lower() == "_blank":
+                rel_tokens = set(attr_map.get("rel", "").lower().split())
+                if "noopener" not in rel_tokens:
+                    self.checks.findings.append('CNT-06: <a target="_blank"> sin rel="noopener"')
+            if AFFILIATE_OR_UTM.search(href):
+                bad_params = sorted({
+                    k for k, _ in parse_qsl(urlsplit(href).query, keep_blank_values=True)
+                    if k.lower() == "tag" or k.lower().startswith("utm_")
+                })
+                label = ", ".join(bad_params) if bad_params else "utm/tag"
+                self.checks.findings.append(f"CNT-01: enlace con parámetro promocional o referido ({label})")
+
+        if tag not in VOID_TAGS:
+            self.tag_stack.append((tag, line))
+
+    def handle_startendtag(self, tag, attrs):
+        line = self.getpos()[0]
+        in_svg = self.svg_depth > 0 or tag == "svg"
+        if tag not in VOID_TAGS and not in_svg:
+            self.checks.findings.append(f"COD-03: autocierre HTML no admitido <{tag}/> (L{line})")
+        self.handle_starttag(tag, attrs)
+        self._pop_tag(tag, line)
+        if tag == "svg" and self.svg_depth:
+            self.svg_depth -= 1
+
+    def _pop_tag(self, tag, line):
+        if tag in VOID_TAGS:
+            return
+        if self.tag_stack and self.tag_stack[-1][0] == tag:
+            self.tag_stack.pop()
+            return
+        self.checks.findings.append(f"COD-03: cierre </{tag}> fuera de orden (L{line})")
+        for index in range(len(self.tag_stack) - 1, -1, -1):
+            if self.tag_stack[index][0] == tag:
+                del self.tag_stack[index:]
+                break
+
+    def handle_endtag(self, tag):
+        line = self.getpos()[0]
+        if tag == "svg" and self.svg_depth:
+            self.svg_depth -= 1
+        elif tag == "script":
+            if self.in_json_ld:
+                raw = "".join(self.json_ld_chunks).strip()
+                if not raw:
+                    self.checks.findings.append(f"COD-07: JSON-LD vacío (L{self.script_line})")
+                else:
+                    try:
+                        obj = json.loads(raw, parse_constant=_reject_json_constant)
+                        if not isinstance(obj, (dict, list)):
+                            self.checks.findings.append(f"COD-07: raíz JSON-LD no es un objeto ni lista de objetos (L{self.script_line})")
+                        else:
+                            self.json_ld_objects.append(obj)
+                            _collect_article_meta(obj, self.json_ld_languages, self.versions, self.checks.findings)
+                            if isinstance(obj, list) and any(not isinstance(node, dict) for node in obj):
+                                self.checks.findings.append(f"COD-07: raíz JSON-LD contiene elementos no objeto (L{self.script_line})")
+                    except RecursionError:
+                        self.json_ld_incomplete = True
+                        self.checks.findings.append(
+                            f"SIN ACCESO: JSON-LD supera el límite de anidación de Python (L{self.script_line})"
+                        )
+                    except ValueError as err:
+                        self.checks.findings.append(f"COD-07: JSON-LD inválido ({err})")
+                self.in_json_ld = False
+                self.json_ld_chunks = []
+            elif self.in_inline_js:
+                code = "".join(self.js_chunks)
+                self.inline_js_blocks.append((self.js_is_module, self.script_line, code))
+                self.in_inline_js = False
+                self.js_chunks = []
+            self.in_script = False
+        elif tag == "style":
+            if self.in_style:
+                css_err = css_delimiters("".join(self.style_chunks))
+                if css_err:
+                    self.checks.findings.append(f"COD-03: CSS desbalanceado en <style> (L{self.style_line}): {css_err}")
+                self.in_style = False
+                self.style_chunks = []
+        self._pop_tag(tag, line)
+
+    def handle_data(self, data):
+        if "cdn.jsdelivr.net" in data.lower():
+            check_jsdelivr(data, self.checks.findings)
+        if self.in_json_ld:
+            self.json_ld_chunks.append(data)
+            return
+        if self.in_inline_js:
+            self.js_chunks.append(data)
+            return
+        if self.in_style:
+            self.style_chunks.append(data)
+            return
+        if self.in_script:
+            return
+        if "[[" in data or DRAFT_TODO.search(data) or DRAFT_PENDING.search(data):
+            self.checks.findings.append("CNT-01: posible nota interna o marcador provisional en texto visible")
+
+    def handle_comment(self, data):
+        if any(marker in data for marker in EMBARGO_MARKERS) and "--" in data:
+            self.checks.findings.append("GOV-04: bloque de embargo con '--' interno en comentario HTML")
+
+    def finalize(self):
+        for identifier in sorted(self.checks.ids):
+            if self.checks.ids[identifier] > 1 and identifier not in self.checks.svg_ids:
+                self.checks.findings.append(f"COD-03: ID HTML duplicado: {identifier}")
+        for target in sorted(set(self.anchor_targets)):
+            if target not in self.checks.ids:
+                self.checks.findings.append(f"COD-03: ancla interna sin destino: #{target}")
+        for target in sorted(set(self.aria_targets)):
+            if target not in self.checks.ids:
+                self.checks.findings.append(f"COD-03: referencia ARIA sin destino: #{target}")
+        for open_tag, open_line in self.tag_stack:
+            self.checks.findings.append(f"COD-03: etiqueta <{open_tag}> sin cerrar (L{open_line})")
+        if self.h1_count > 1:
+            self.checks.findings.append(f"COD-03: múltiples etiquetas <h1> ({self.h1_count})")
+        all_langs = self.html_languages | self.json_ld_languages
+        if len(all_langs) > 1:
+            self.checks.findings.append(
+                f"COD-07: idioma incoherente entre HTML y JSON-LD ({', '.join(sorted(all_langs))})"
+            )
+
+
+def check_js_syntax(blocks, findings):
+    """Comprueba sintaxis JS vía stdin sin ejecutar el código del candidato."""
+    if not blocks:
+        return
+    node = shutil.which("node")
+    if not node:
+        findings.append("SIN ACCESO: --check-js requiere 'node' disponible en PATH")
+        return
+    for is_module, line, code in blocks:
+        if not code.strip():
+            findings.append(f"COD-03: bloque JS vacío (L{line})")
+            continue
+        mode = "module" if is_module else "script"
+        cmd = (
+            [node, "--check", "--input-type=module", "-"]
+            if is_module
+            else [node, "-e", 'const fs=require("fs"),vm=require("vm");new vm.Script(fs.readFileSync(0,"utf8"));']
+        )
+        try:
+            proc = subprocess.run(
+                cmd,
+                input=code.encode("utf-8"),
+                capture_output=True,
+                timeout=15,
+            )
+        except (OSError, subprocess.TimeoutExpired) as err:
+            findings.append(f"SIN ACCESO: Node.js en L{line} ({type(err).__name__})")
+            continue
+        if proc.returncode != 0:
+            stderr = proc.stderr.decode("utf-8", errors="replace")
+            if "SyntaxError" in stderr:
+                findings.append(f"COD-03: error de sintaxis JS ({mode}, bloque en L{line})")
+            else:
+                findings.append(f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{line}")
+
+
+def inspect_html(path, *, check_js=False, notes=None):
+    checks = SvgChecks()
+    text = path.read_text(encoding="utf-8-sig")
+    if not text.strip():
+        checks.findings.append("COD-03: HTML vacío")
+    check_private_paths(text, checks.findings)
+    parser = HtmlChecksParser(checks)
+    parser.feed(text)
+    parser.close()
+    parser.finalize()
+    if parser.svg_depth:
+        checks.findings.append("SVG en HTML sin cierre")
+    if check_js:
+        if notes is not None:
+            count = len(parser.inline_js_blocks)
+            scope = f"Bloques de JS embebido: {count}" if count else "JS embebido: NO APLICABLE (0 bloques)"
+            notes.append(f"{path.name}: {scope}. Scripts externos fuera del análisis: {parser.external_scripts}")
+        check_js_syntax(parser.inline_js_blocks, checks.findings)
+    languages = parser.html_languages | parser.json_ld_languages
+    meta = {
+        "ids": set(checks.ids.keys()),
+        "svg_count": parser.svg_count,
+        "style_count": parser.style_count,
+        "inline_js_count": len(parser.inline_js_blocks),
+        "img_srcs": Counter(parser.img_srcs),
+        "json_ld_count": len(parser.json_ld_objects),
+        "json_ld_incomplete": parser.json_ld_incomplete,
+        "root_lang": parser.root_lang,
+        "languages": languages,
+        "versions": set(parser.versions),
+    }
+    return checks.results(), meta
+
+
+def _diff_pair_meta(name_a, meta_a, name_b, meta_b):
+    pair_findings = []
+
+    only_a = sorted(meta_a["ids"] - meta_b["ids"])
+    only_b = sorted(meta_b["ids"] - meta_a["ids"])
+    if only_a:
+        pair_findings.append(f"TRA-01: IDs solo en {name_a} ({len(only_a)}): {', '.join(only_a[:8])}")
+    if only_b:
+        pair_findings.append(f"TRA-01: IDs solo en {name_b} ({len(only_b)}): {', '.join(only_b[:8])}")
+
+    if meta_a["svg_count"] != meta_b["svg_count"]:
+        pair_findings.append(
+            f"TRA-01: distinto número de SVG ({name_a}={meta_a['svg_count']} vs {name_b}={meta_b['svg_count']})"
+        )
+    if meta_a["img_srcs"] != meta_b["img_srcs"]:
+        pair_findings.append("TRA-01: las fuentes src de <img> no coinciden entre pares")
+    ld_incomplete = meta_a["json_ld_incomplete"] or meta_b["json_ld_incomplete"]
+    if meta_a["json_ld_count"] != meta_b["json_ld_count"]:
+        if ld_incomplete:
+            pair_findings.append("SIN ACCESO: bloques JSON-LD sin comprobar por límite de anidación")
+        else:
+            pair_findings.append(
+                f"TRA-01: distinto número de bloques JSON-LD ({meta_a['json_ld_count']} vs {meta_b['json_ld_count']})"
+            )
+
+    if not meta_a["languages"] or not meta_b["languages"]:
+        missing_unreadable = (
+            (not meta_a["languages"] and meta_a["json_ld_incomplete"])
+            or (not meta_b["languages"] and meta_b["json_ld_incomplete"])
+        )
+        if missing_unreadable:
+            pair_findings.append("SIN ACCESO: idioma sin comprobar por JSON-LD incompleto")
+        else:
+            pair_findings.append("TRA-01: falta idioma declarado en una o ambas ediciones")
+    elif meta_a["languages"] == meta_b["languages"]:
+        pair_findings.append(
+            f"TRA-01: ambos archivos declaran el mismo idioma ({', '.join(sorted(meta_a['languages']))})"
+        )
+
+    if meta_a["versions"] != meta_b["versions"]:
+        if ld_incomplete:
+            pair_findings.append("SIN ACCESO: versión sin comprobar por JSON-LD incompleto")
+        else:
+            pair_findings.append(
+                f"TRA-01: versión distinta o ausente ({sorted(meta_a['versions'])} frente a {sorted(meta_b['versions'])})"
+            )
+
+    return sanitize_findings(pair_findings)
+
+
+def compare_pair(path_a, path_b, *, check_js=False, notes=None):
+    """Comprueba paridad estructural básica entre dos ediciones HTML (p. ej. ES/EN)."""
+    findings_a, meta_a = inspect_html(path_a, check_js=check_js, notes=notes)
+    findings_b, meta_b = inspect_html(path_b, check_js=check_js, notes=notes)
+    return findings_a, findings_b, _diff_pair_meta(path_a.name, meta_a, path_b.name, meta_b)
+
+
+def compare_base(current_path, base_path, *, strict=False):
+    """Detecta pérdidas de IDs, scripts, estilos o cambio de idioma respecto a una base previa."""
+    try:
+        if current_path.resolve() == base_path.resolve():
+            return ["COD-03: --base apunta al mismo archivo que el candidato"]
+    except OSError:
+        pass
+    _, current = inspect_html(current_path)
+    base_findings, base = inspect_html(base_path)
+    findings = [
+        f"SIN ACCESO: base incompleta ({item})" if item.startswith("SIN ACCESO") else f"Base no válida: {item}"
+        for item in base_findings
+    ]
+    if not base["ids"] and not base["inline_js_count"] and not base["style_count"] and not findings:
+        return ["SIN ACCESO: la base no contiene IDs, JavaScript ni estilos que comparar"]
+    if base["languages"] and not current["languages"]:
+        if current["json_ld_incomplete"]:
+            findings.append("SIN ACCESO: idioma del candidato sin comprobar por JSON-LD incompleto")
+        else:
+            findings.append("COD-03: desapareció el idioma declarado respecto a la base")
+    elif base["languages"] and current["languages"] and base["languages"] != current["languages"]:
+        findings.append("COD-03: la base y el candidato declaran idiomas distintos")
+    missing = sorted(base["ids"] - current["ids"])
+    if missing:
+        findings.append(f"COD-03: IDs ausentes respecto a la base ({len(missing)}): {', '.join(missing[:8])}")
+    if base["inline_js_count"] and not current["inline_js_count"]:
+        findings.append("COD-03: desapareció todo el JavaScript embebido de la base")
+    if base["style_count"] and not current["style_count"]:
+        findings.append("COD-03: desaparecieron todos los bloques <style> de la base")
+    if strict:
+        for key, label in (("inline_js_count", "JavaScript embebido"), ("style_count", "style")):
+            if 0 < current[key] < base[key]:
+                findings.append(f"COD-03: reducción de bloques {label} respecto a la base ({base[key]} → {current[key]})")
+    return sanitize_findings(findings)
+
+
+def validate(path, *, check_js=False, notes=None):
+    suffix = path.suffix.lower()
+    if suffix in (".html", ".htm"):
+        findings, _ = inspect_html(path, check_js=check_js, notes=notes)
+        return findings
+    if check_js and notes is not None:
+        notes.append(f"{path.name}: --check-js NO APLICABLE (solo HTML)")
+    checks = SvgChecks()
+    if suffix in (".xml", ".svg"):
+        data = path.read_bytes()
+        # ElementTree parses XML's declared encoding; decode the source as well
+        # so comments and other non-DOM material are not silently skipped.
+        encoding = "utf-8-sig"
+        if data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
+            encoding = "utf-32"
+        elif data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            encoding = "utf-16"
+        elif data.startswith(b"\x00<"):
+            encoding = "utf-16-be"
+        elif data.startswith(b"<\x00"):
+            encoding = "utf-16-le"
+        else:
+            declared = re.match(rb'<\?xml[^>]*\bencoding\s*=\s*["\']([A-Za-z0-9_.-]+)["\']', data[:512])
+            if declared:
+                encoding = declared.group(1).decode("ascii")
+        try:
+            text = data.decode(encoding)
+        except (UnicodeError, LookupError):
+            checks.findings.append("COD-03: codificación XML o SVG inválida o desconocida")
+            return checks.results()
+        if suffix == ".xml" and not re.match(r"<\?xml\s", text):
+            checks.findings.append("REG-09: la declaración XML debe abrir la primera línea")
+        check_private_paths(text, checks.findings)
+        try:
+            root = ElementTree.fromstring(data)
+        except RecursionError:
+            checks.findings.append("SIN ACCESO: XML supera el límite de anidación de Python")
+            return checks.results()
+        if suffix == ".svg" and root.tag not in ("svg", SVG_NS + "svg"):
+            checks.findings.append("El elemento raíz del archivo SVG debe ser svg")
+        inspect_xml(root, checks, is_xml=(suffix == ".xml"))
+    else:
+        raise ValueError("formato no admitido (usa .xml, .svg, .html o .htm)")
+    return checks.results()
+
+
+def inspect_xml(element, checks, in_svg=False, is_xml=False):
+    stack = [(element, in_svg)]
+    while stack:
+        elem, cur_svg = stack.pop()
+        tag = elem.tag.rsplit("}", 1)[-1]
+        cur_svg = cur_svg or tag == "svg"
+        checks.inspect(tag, elem.attrib, cur_svg)
+        for attr_name, attr_val in elem.attrib.items():
+            if "cdn.jsdelivr.net" in attr_val.lower():
+                _check_attr_jsdelivr(tag, attr_name, attr_val, checks.findings)
+            check_private_paths(attr_val, checks.findings)
+        for value in (elem.text, elem.tail):
+            if value:
+                check_private_paths(value, checks.findings)
+                if "cdn.jsdelivr.net" in value.lower():
+                    check_jsdelivr(value, checks.findings)
+        if is_xml and tag == "script" and elem.text:
+            cleaned = URL_SCHEME.sub("", elem.text)
+            if XML_LINE_COMMENT.search(cleaned):
+                checks.findings.append("GOV-04/REG-09: comentario '//' dentro de <script> en tema XML")
+        for child in reversed(list(elem)):
+            stack.append((child, cur_svg))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="+", type=Path, help="Archivos XML, SVG o HTML")
+    parser.add_argument("--check-js", action="store_true", help="Comprueba sintaxis de <script> embebidos con node --check")
+    parser.add_argument("--pair", type=Path, help="Archivo HTML hermano (p. ej. edición EN) para comprobar paridad estructural")
+    parser.add_argument("--base", type=Path, help="Archivo HTML anterior del mismo idioma para detectar pérdidas")
+    parser.add_argument("--strict-base", action="store_true", help="Con --base, exigir también no reducir el número de bloques JS/style")
+    args = parser.parse_args(argv)
+    if args.strict_base and not args.base:
+        print("--strict-base requiere --base.", file=sys.stderr)
+        return 2
+
+    all_paths = args.files + [p for p in (args.pair, args.base) if p]
+    if any(p.suffix.lower() not in (".html", ".htm", ".xml", ".svg") for p in all_paths):
+        print("Formatos admitidos: HTML, XML y SVG.", file=sys.stderr)
+        return 2
+    if (args.pair or args.base) and (
+        len(args.files) != 1 or any(p.suffix.lower() not in (".html", ".htm") for p in all_paths)
+    ):
+        print("--pair y --base requieren exactamente un HTML principal y comparaciones HTML.", file=sys.stderr)
+        return 2
+
+    states = set()
+    notes = []
+
+    def report(label, findings, ok_msg):
+        if not findings:
+            print(f"{label}: {ok_msg}")
+            return
+        for finding in findings:
+            states.add(2 if finding.startswith("SIN ACCESO") else 1)
+            print(f"{label}: {finding}", file=sys.stderr)
+
+    for path in args.files:
+        if args.pair:
+            metas = {}
+            for p in (path, args.pair):
+                try:
+                    findings, meta = inspect_html(p, check_js=args.check_js, notes=notes)
+                    report(p.name, findings, "comprobaciones estáticas correctas")
+                    metas[p] = meta
+                except OSError as error:
+                    report(p.name, [f"SIN ACCESO: {type(error).__name__}"], "")
+                except (ValueError, LookupError, ElementTree.ParseError) as error:
+                    report(p.name, sanitize_findings([str(error)]), "")
+            if path in metas and args.pair in metas:
+                fp = _diff_pair_meta(path.name, metas[path], args.pair.name, metas[args.pair])
+                report(f"PARIDAD ({path.name} <-> {args.pair.name})", fp, "paridad estructural correcta")
+            else:
+                report(f"PARIDAD ({path.name} <-> {args.pair.name})", ["SIN ACCESO: cotejo incompleto"], "")
+        else:
+            try:
+                findings = validate(path, check_js=args.check_js, notes=notes)
+                report(path.name, findings, "comprobaciones estáticas correctas")
+            except OSError as error:
+                report(path.name, [f"SIN ACCESO: {type(error).__name__}"], "")
+            except (ValueError, LookupError, ElementTree.ParseError) as error:
+                report(path.name, sanitize_findings([str(error)]), "")
+
+        if args.base:
+            try:
+                fb = compare_base(path, args.base, strict=args.strict_base)
+                report(f"CONSERVACIÓN ({path.name} vs {args.base.name})", fb, "sin pérdidas detectadas en los controles solicitados")
+            except OSError as error:
+                report("CONSERVACIÓN", [f"SIN ACCESO: {type(error).__name__}"], "")
+            except (ValueError, LookupError) as error:
+                report("CONSERVACIÓN", sanitize_findings([str(error)]), "")
+
+    for note in notes:
+        print(note)
+
+    return 1 if 1 in states else (2 if 2 in states else 0)
+
+
+if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    sys.exit(main())

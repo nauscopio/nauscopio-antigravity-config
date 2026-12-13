@@ -1,0 +1,8 @@
+# Plantilla restrictiva posterior al ZIP R1.3, no una copia de la configuración operativa.
+# No instalar ni confiar automáticamente. Verificar compatibilidad con la CLI disponible.
+# La delegación se deja desactivada; esta plantilla no acredita la ruta v1.
+[agents]
+enabled = false
+
+[features]
+multi_agent_v2 = false
