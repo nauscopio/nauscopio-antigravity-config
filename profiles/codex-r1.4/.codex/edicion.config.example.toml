@@ -1,0 +1,15 @@
+# R1.4 · edición de una copia explícitamente autorizada, NO instalada.
+# workspace-write no confina por archivo: usar una raíz separada y saneada.
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+web_search = "disabled"
+project_doc_max_bytes = 32768
+
+[sandbox_workspace_write]
+network_access = false
+
+[agents]
+enabled = false
+
+[features]
+multi_agent_v2 = false

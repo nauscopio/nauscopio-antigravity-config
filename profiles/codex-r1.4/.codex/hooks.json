@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SessionStart 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SessionStart 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "timeout": 5,
+            "statusMessage": "Nauscopio R1.4 · SessionStart",
+            "additionalContextLimit": 512
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SubagentStart 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook SubagentStart 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "timeout": 5,
+            "statusMessage": "Nauscopio R1.4 · SubagentStart",
+            "additionalContextLimit": 512
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook Stop 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook Stop 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "timeout": 12,
+            "statusMessage": "Nauscopio R1.4 · Stop"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook PreToolUse 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "commandWindows": "python -I -B -c \"from pathlib import Path;import hashlib,sys,json;ev=sys.argv[2];abort=lambda s: ((print(s,file=sys.stderr),sys.exit(2)) if ev=='PreToolUse' else (print(json.dumps(dict(systemMessage=s,**({'continue':False,'stopReason':s} if ev=='SessionStart' else {})))),sys.exit(0)));d=Path.cwd().resolve();r=next((x for x in (d,*d.parents) if (x/'.git').exists()),None);r or abort('Nauscopio R1.4: falta raiz Git');p=r/'.codex/nauscopio.py';safe=lambda x: not x.is_symlink() and not (getattr(x.lstat(),'st_file_attributes',0) & 1024) and x.lstat().st_nlink==1;(p.parent.exists() and not p.parent.is_symlink() and not (getattr(p.parent.lstat(),'st_file_attributes',0)&1024) and p.exists() and safe(p)) or abort('Nauscopio R1.4: ruta invalida');b=p.read_bytes() if p.resolve()==p and p.is_file() and p.stat().st_size<=1048576 else b'';(hashlib.sha256(b).hexdigest()=='adb6808de28e770a7db151b186036b9b9184f84a9f4a849826248f7a2c65dec1') or abort('Nauscopio R1.4: adaptador sin revisar');exec(compile(b,str(p),'exec'),dict(__name__='__main__',__file__=str(p)))\" hook PreToolUse 4761266566044ec0c629e5b82a822c80f36c3433a7cca27f179094679e0f09ed -",
+            "timeout": 5,
+            "statusMessage": "Nauscopio R1.4 · PreToolUse"
+          }
+        ],
+        "matcher": "^(?:Agent|(?:(?:multi_agent_v1|collaboration)[./]?)?spawn_agent|(?:multi_agent_v1[./]?)?send_input|(?:collaboration[./]?)?followup_task|(?:collaboration[./]?)?send_message|Bash|exec_command|shell_command|apply_patch|Edit|Write|mcp__.*)$"
+      }
+    ]
+  }
+}

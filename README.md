@@ -1,6 +1,6 @@
 # nauscopio-antigravity-config
 
-**Edición pública del 13 de diciembre de 2026 · núcleo vigente OPS V1.7; Codex R1.3 experimental (OPS V1.6 congelado).** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Edición pública del 13 de diciembre de 2026 · núcleo vigente OPS V1.7; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado).** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
 
 Configuraciones públicas de **Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
@@ -26,17 +26,18 @@ nauscopio-antigravity-config/
 ├── profiles/
 │   ├── chatgpt/                    # Personal R2, proyecto R9, portable R5
 │   ├── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R6 + 4 referencias, tools
-│   └── codex/                      # R1.3 experimental, instantánea congelada
+│   ├── codex/                      # R1.3 experimental, instantánea congelada
+│   └── codex-r1.4/                 # R1.4 experimental, OPS V1.7
 ├── llms.txt                        # Índice compacto para agentes
 └── README.md
 ```
 
 ### Árbol completo de archivos
 
-Inventario de los **119 archivos** de la edición del 13-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva una instantánea histórica separada para reproducir R1.3 sin mezclar OPS V1.6 y OPS V1.7. No son fuentes normativas independientes.
+Inventario de los **161 archivos** de la edición del 13-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes.
 
 <details>
-<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids y Codex (119 archivos)</summary>
+<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids y Codex (161 archivos)</summary>
 
 ```text
 nauscopio-antigravity-config/
@@ -152,67 +153,124 @@ nauscopio-antigravity-config/
     │   ├── Instrucciones-personales-R2.txt  # Personalización general R2
     │   ├── Instrucciones-proyecto-R9.txt  # Proyecto Nauscopio V1.5/R9
     │   └── README.md  # Guía de uso del perfil ChatGPT
-    └── codex/  # R1.3 experimental; instantánea congelada
-        ├── .gitattributes  # Conservación de bytes y finales de línea de la instantánea
-        ├── AGENTS.md  # Entrada original R3 de la candidata (OPS V1.6)
-        ├── AGENTS.override.md  # Perfil generado de Codex R1.3
-        ├── DESIGN.md  # Identidad visual congelada en la candidata
-        ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable congelado con OPS V1.6
-        ├── README.md  # Guía pública de R1.3, reproducción, reservas y exclusiones
-        ├── SHA256SUMS.txt  # Huellas de la distribución pública Codex
+    ├── codex/  # R1.3 experimental; instantánea congelada
+    │   ├── .gitattributes  # Conservación de bytes y finales de línea de la instantánea
+    │   ├── AGENTS.md  # Entrada original R3 de la candidata (OPS V1.6)
+    │   ├── AGENTS.override.md  # Perfil generado de Codex R1.3
+    │   ├── DESIGN.md  # Identidad visual congelada en la candidata
+    │   ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable congelado con OPS V1.6
+    │   ├── README.md  # Guía pública de R1.3, reproducción, reservas y exclusiones
+    │   ├── SHA256SUMS.txt  # Huellas de la distribución pública Codex
+    │   ├── .agents/
+    │   │   ├── hooks.json  # Definición histórica Antigravity, no hook nativo de Codex
+    │   │   ├── hooks/
+    │   │   │   └── stop-check.mjs  # Stop de Antigravity incluido como referencia congelada
+    │   │   ├── rules/
+    │   │   │   ├── nauscopio-agent-orchestration.md  # Módulo normativo congelado de R1.3
+    │   │   │   ├── nauscopio-audit-code.md  # Módulo normativo congelado de R1.3
+    │   │   │   ├── nauscopio-audit-content.md  # Módulo normativo congelado de R1.3
+    │   │   │   ├── nauscopio-debug-mirrors.md  # Módulo normativo congelado de R1.3
+    │   │   │   └── nauscopio-translation.md  # Módulo normativo congelado de R1.3
+    │   │   └── skills/
+    │   │       ├── nauscopio-audit-report/
+    │   │       │   └── SKILL.md  # Habilidad o referencia congelada del núcleo
+    │   │       ├── nauscopio-editorial/
+    │   │       │   ├── SKILL.md  # Habilidad o referencia congelada del núcleo
+    │   │       │   └── correcciones-estilo.md  # Habilidad o referencia congelada del núcleo
+    │   │       ├── nauscopio-frontend-design/
+    │   │       │   ├── SKILL.md  # Habilidad o referencia congelada del núcleo
+    │   │       │   └── references/
+    │   │       │       └── pruebas-visuales.md  # Habilidad o referencia congelada del núcleo
+    │   │       ├── nauscopio-on-steroids/
+    │   │       │   ├── SKILL.md  # Habilidad o referencia congelada del núcleo
+    │   │       │   └── references/
+    │   │       │       ├── continuidad-y-aislamiento.md  # Habilidad o referencia congelada del núcleo
+    │   │       │       ├── modelos-y-disponibilidad.md  # Habilidad o referencia congelada del núcleo
+    │   │       │       ├── revision-y-trabajadores.md  # Habilidad o referencia congelada del núcleo
+    │   │       │       └── validacion-y-evidencias.md  # Habilidad o referencia congelada del núcleo
+    │   │       ├── nauscopio-release/
+    │   │       │   └── SKILL.md  # Habilidad o referencia congelada del núcleo
+    │   │       └── nauscopio-translate/
+    │   │           └── SKILL.md  # Habilidad o referencia congelada del núcleo
+    │   ├── .codex/
+    │   │   ├── config.example.toml  # Plantilla posterior restrictiva, no configuración instalada
+    │   │   ├── hooks.json  # Cuatro hooks de Codex con lanzador fijado por SHA
+    │   │   └── nauscopio.py  # Adaptador R1.3 original y comprobador local
+    │   ├── docs/
+    │   │   ├── plantilla-revision-arquitectura.md  # Plantilla de experimentos de arquitectura
+    │   │   └── regresiones.md  # Registro de regresiones congelado
+    │   ├── pruebas/
+    │   │   ├── cliente.py  # Banco sintético histórico del cliente CLI
+    │   │   ├── esquemas.ps1  # Comprobación de vectores contra esquemas oficiales externos
+    │   │   └── test_adaptador.py  # Batería offline original de R1.3
+    │   └── tools/
+    │       ├── README.md  # Guía de herramientas saneada, sin enlace a registro privado
+    │       ├── audit_nauscopio.py  # Auditor HTTP y HTML de la instantánea
+    │       ├── check_config_sync.py  # Comprobador de sincronización fijado por los hooks
+    │       ├── check_design_tokens.py  # Verificador de diseño; requiere fuentes externas
+    │       ├── test_audit_nauscopio.py  # Pruebas offline originales de la herramienta
+    │       ├── test_check_config_sync.py  # Pruebas offline originales de la herramienta
+    │       ├── test_check_design_tokens.py  # Pruebas offline originales de la herramienta
+    │       ├── test_stop_check.py  # Pruebas offline originales de la herramienta
+    │       ├── test_validate_local.py  # Pruebas offline originales de la herramienta
+    │       └── validate_local.py  # Validador local de la instantánea
+    └── codex-r1.4/  # R1.4 experimental, OPS V1.7
+        ├── .gitattributes  # Conservación de bytes de la distribución
+        ├── AGENTS.md  # Entrada ligera Codex R1.4
+        ├── AGENTS.override.md  # Perfil generado con GOV íntegro y OPS V1.7
+        ├── DESIGN.md  # Identidad visual y fuentes fijadas
+        ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable común OPS V1.7
+        ├── README.md  # Guía experimental, reproducción y límites
+        ├── SHA256SUMS.txt  # Huellas públicas de distribución
+        ├── VALIDACION.md  # Evidencias históricas y revisión de publicación
         ├── .agents/
-        │   ├── hooks.json  # Definición histórica Antigravity, no hook nativo de Codex
+        │   ├── hooks.json  # Definición histórica Antigravity para pruebas
         │   ├── hooks/
-        │   │   └── stop-check.mjs  # Stop de Antigravity incluido como referencia congelada
+        │   │   └── stop-check.mjs  # Stop de Antigravity, no nativo de Codex
         │   ├── rules/
-        │   │   ├── nauscopio-agent-orchestration.md  # Módulo normativo congelado de R1.3
-        │   │   ├── nauscopio-audit-code.md  # Módulo normativo congelado de R1.3
-        │   │   ├── nauscopio-audit-content.md  # Módulo normativo congelado de R1.3
-        │   │   ├── nauscopio-debug-mirrors.md  # Módulo normativo congelado de R1.3
-        │   │   └── nauscopio-translation.md  # Módulo normativo congelado de R1.3
+        │   │   ├── nauscopio-agent-orchestration.md  # Módulo normativo del núcleo OPS V1.7
+        │   │   ├── nauscopio-audit-code.md  # Módulo normativo del núcleo OPS V1.7
+        │   │   ├── nauscopio-audit-content.md  # Módulo normativo del núcleo OPS V1.7
+        │   │   ├── nauscopio-debug-mirrors.md  # Módulo normativo del núcleo OPS V1.7
+        │   │   └── nauscopio-translation.md  # Módulo normativo del núcleo OPS V1.7
         │   └── skills/
         │       ├── nauscopio-audit-report/
-        │       │   └── SKILL.md  # Habilidad o referencia congelada del núcleo
+        │       │   └── SKILL.md  # Habilidad común o referencia selectiva
         │       ├── nauscopio-editorial/
-        │       │   ├── SKILL.md  # Habilidad o referencia congelada del núcleo
-        │       │   └── correcciones-estilo.md  # Habilidad o referencia congelada del núcleo
+        │       │   ├── SKILL.md  # Habilidad común o referencia selectiva
+        │       │   └── correcciones-estilo.md  # Habilidad común o referencia selectiva
         │       ├── nauscopio-frontend-design/
-        │       │   ├── SKILL.md  # Habilidad o referencia congelada del núcleo
+        │       │   ├── SKILL.md  # Habilidad común o referencia selectiva
         │       │   └── references/
-        │       │       └── pruebas-visuales.md  # Habilidad o referencia congelada del núcleo
-        │       ├── nauscopio-on-steroids/
-        │       │   ├── SKILL.md  # Habilidad o referencia congelada del núcleo
-        │       │   └── references/
-        │       │       ├── continuidad-y-aislamiento.md  # Habilidad o referencia congelada del núcleo
-        │       │       ├── modelos-y-disponibilidad.md  # Habilidad o referencia congelada del núcleo
-        │       │       ├── revision-y-trabajadores.md  # Habilidad o referencia congelada del núcleo
-        │       │       └── validacion-y-evidencias.md  # Habilidad o referencia congelada del núcleo
+        │       │       └── pruebas-visuales.md  # Habilidad común o referencia selectiva
         │       ├── nauscopio-release/
-        │       │   └── SKILL.md  # Habilidad o referencia congelada del núcleo
+        │       │   └── SKILL.md  # Habilidad común o referencia selectiva
         │       └── nauscopio-translate/
-        │           └── SKILL.md  # Habilidad o referencia congelada del núcleo
+        │           └── SKILL.md  # Habilidad común o referencia selectiva
         ├── .codex/
-        │   ├── config.example.toml  # Plantilla posterior restrictiva, no configuración instalada
-        │   ├── hooks.json  # Cuatro hooks de Codex con lanzador fijado por SHA
-        │   └── nauscopio.py  # Adaptador R1.3 original y comprobador local
+        │   ├── config.example.toml  # Plantilla de revisión solo lectura
+        │   ├── edicion.config.example.toml  # Plantilla de edición en copia autorizada
+        │   ├── hooks.json  # Cuatro hooks fijados por huellas
+        │   ├── integrity.json  # Manifiesto esencial de 31 archivos
+        │   └── nauscopio.py  # Adaptador R1.4 y preflight
         ├── docs/
         │   ├── plantilla-revision-arquitectura.md  # Plantilla de experimentos de arquitectura
-        │   └── regresiones.md  # Registro de regresiones congelado
+        │   └── regresiones.md  # Registro compartido de regresiones
         ├── pruebas/
-        │   ├── cliente.py  # Banco sintético histórico del cliente CLI
-        │   ├── esquemas.ps1  # Comprobación de vectores contra esquemas oficiales externos
-        │   └── test_adaptador.py  # Batería offline original de R1.3
+        │   ├── cliente.py  # Banco sintético del cliente nativo
+        │   ├── esquemas.ps1  # Comprobación de vectores frente a esquemas externos
+        │   └── test_adaptador.py  # 31 casos offline y omisión controlada por permisos
         └── tools/
-            ├── README.md  # Guía de herramientas saneada, sin enlace a registro privado
-            ├── audit_nauscopio.py  # Auditor HTTP y HTML de la instantánea
-            ├── check_config_sync.py  # Comprobador de sincronización fijado por los hooks
-            ├── check_design_tokens.py  # Verificador de diseño; requiere fuentes externas
-            ├── test_audit_nauscopio.py  # Pruebas offline originales de la herramienta
-            ├── test_check_config_sync.py  # Pruebas offline originales de la herramienta
-            ├── test_check_design_tokens.py  # Pruebas offline originales de la herramienta
-            ├── test_stop_check.py  # Pruebas offline originales de la herramienta
-            ├── test_validate_local.py  # Pruebas offline originales de la herramienta
-            └── validate_local.py  # Validador local de la instantánea
+            ├── README.md  # Guía saneada de herramientas
+            ├── audit_nauscopio.py  # Auditor HTTP y HTML
+            ├── check_config_sync.py  # Comprobador de sincronización
+            ├── check_design_tokens.py  # Verificador de diseño con activos externos
+            ├── test_audit_nauscopio.py  # Pruebas offline de herramienta compartida
+            ├── test_check_config_sync.py  # Pruebas offline de herramienta compartida
+            ├── test_check_design_tokens.py  # Pruebas offline de herramienta compartida
+            ├── test_stop_check.py  # Pruebas offline de herramienta compartida
+            ├── test_validate_local.py  # Pruebas offline de herramienta compartida
+            └── validate_local.py  # Validador local
 ```
 
 </details>
@@ -224,7 +282,7 @@ Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen]
 - **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
 - **ChatGPT:** [perfil personal R2, proyecto R9 y portable R5](profiles/chatgpt/README.md). El R3 anterior se conserva como referencia histórica.
 - **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R6](profiles/chat-on-steroids/README.md).
-- **Codex (experimental):** [Nauscopio-Codex R1.3](profiles/codex/README.md), apto con reservas para revisión local v1 de solo lectura; no apto para activación general ni delegación v2. Instantánea OPS V1.6; no combinar con el núcleo vigente.
+- **Codex (experimental):** [Nauscopio-Codex R1.4](profiles/codex-r1.4/README.md), OPS V1.7, preflight de integridad, perfiles separados; APTO CON RESERVAS para publicación documental, NO APTO para activación general o delegación (OPS-17 pendiente). [R1.3 histórica](profiles/codex/README.md) conserva OPS V1.6 sin cambios; no mezclar perfiles.
 - **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluido el [humanizador editorial V1.1.0](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
 - [Mapa de perfiles](profiles/README.md) y [documentación oficial de Antigravity para agentes](https://antigravity.google/llms.txt).
 
@@ -264,7 +322,7 @@ python -B -m unittest -b -v tools/test_validate_local.py
 
 El adaptador público utiliza el motor compartido; en una instalación separada consulta `NAUSCOPIO_MASTER`. El comprobador de diseño exige las cuatro fuentes CSS/JS verificadas, **no incluidas** en este repositorio: [descargas fijadas por commit](examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan). No se acredita la carga automática de las skills ni el funcionamiento de una instalación por haber descargado los archivos.
 
-Para Codex, seguir exclusivamente las [instrucciones de reproducción en una raíz independiente](profiles/codex/README.md#uso-limitado-y-reproducción-sin-inferencia). No activar los hooks desde esta raíz de distribución.
+Para Codex, seguir las instrucciones de reproducción en una raíz independiente: [R1.4](profiles/codex-r1.4/README.md#reproducción-sin-instalar) o [R1.3 histórica](profiles/codex/README.md#uso-limitado-y-reproducción-sin-inferencia). No activar los hooks desde esta raíz de distribución; mantener la delegación desactivada en R1.4.
 
 Códigos de salida: 0 sin defectos en los controles solicitados; 1 hallazgos o defectos comprobados según herramienta; 2 comprobación esencial incompleta o invocación incorrecta. Ver [herramientas y alcance](examples/nauscopio/tools/README.md). Para el inventario público de un clon Git, ejecutar python -B examples/nauscopio/tools/check_config_sync.py --public . desde la raíz.
 

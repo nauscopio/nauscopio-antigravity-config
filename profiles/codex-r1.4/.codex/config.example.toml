@@ -1,0 +1,12 @@
+# R1.4 · perfil revisor, ejemplo NO instalado.
+# Usar copia aislada y comprobar capas efectivas, /status y /hooks.
+sandbox_mode = "read-only"
+approval_policy = "never"
+web_search = "disabled"
+project_doc_max_bytes = 32768
+
+[agents]
+enabled = false
+
+[features]
+multi_agent_v2 = false

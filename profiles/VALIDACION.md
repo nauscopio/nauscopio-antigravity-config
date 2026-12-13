@@ -1,3 +1,9 @@
+# Incorporación pública experimental de Codex R1.4 · 13-12-2026
+
+Base del repositorio: [829334d](https://github.com/nauscopio/nauscopio-antigravity-config/tree/829334dc34878482c0f0407ef5aaf1ed938c54e4). [R1.4](codex-r1.4/README.md) incorpora OPS V1.7 y conserva el perfil [R1.3](codex/README.md) byte a byte. El [registro específico de R1.4](codex-r1.4/VALIDACION.md) distingue resultados del implementador, revisión independiente de Neon y verificación de la copia pública. **APTO CON RESERVAS para publicación documental, NO APTO para activación operativa general ni delegación.** OPS-17 sigue pendiente por falta de lectura positiva en el ensayo nativo. Sin cambios en los demás perfiles.
+
+---
+
 # Incorporación pública experimental de Codex · 13-12-2026
 
 Base del repositorio: [cfed9f4](https://github.com/nauscopio/nauscopio-antigravity-config/tree/cfed9f4f9c952905d1c70a533a8abd73cf7c748e). Se añade [Nauscopio-Codex R1.3](codex/README.md) como instantánea experimental separada, con OPS V1.6 congelado. No se actualizan las reglas ni los perfiles operativos del núcleo OPS V1.7. El dictamen histórico es APTO CON RESERVAS para revisión local restringida v1 y NO APTO para activación general y delegación v2. Los registros privados no se publican. Las pruebas de otras plataformas que siguen corresponden a sus ediciones originales.
