@@ -1,0 +1,245 @@
+{
+  "schema": "derivacion publica saneada de comparacion-E5-AB-v3-revisada.json (sin huellas SHA-256 de revisiones privadas V1/V2; metricas, conclusiones y puntuaciones conservadas)",
+  "date": "2026-12-13",
+  "audit_source": "Auditoria independiente sobre las 6 trazas NDJSON originales + revision B2-E5.4 (denominaciones historicas declaradas: Astra y Neon; no acreditadas por telemetria independiente)",
+  "experiment": "AB1-E5 exploratory screen",
+  "model": "gemini-4-neon-low",
+  "client_version": "1.5.30",
+  "metrics": {
+    "seconds": {
+      "A": {
+        "mean": 18.48791513333333,
+        "sd_sample": 1.513809636275916,
+        "cv_percent": 8.188103554989542,
+        "values": [
+          19.1647586,
+          16.7537743,
+          19.545212499999998
+        ]
+      },
+      "B": {
+        "mean": 20.5273173,
+        "sd_sample": 0.5937115993707051,
+        "cv_percent": 2.892300005372378,
+        "values": [
+          20.2536235,
+          20.119818499999997,
+          21.2085099
+        ]
+      },
+      "delta_B_minus_A": 2.039402166666669,
+      "percent_change": 11.031001343086375
+    },
+    "duration_seconds": {
+      "A": {
+        "mean": 15.016277366666667,
+        "sd_sample": 1.494221858071047,
+        "cv_percent": 9.950680994931144,
+        "values": [
+          15.7741151,
+          13.2949873,
+          15.9797297
+        ]
+      },
+      "B": {
+        "mean": 14.9503131,
+        "sd_sample": 0.8169652555127909,
+        "cv_percent": 5.46453609398181,
+        "values": [
+          14.4710769,
+          14.4862397,
+          15.8936227
+        ]
+      },
+      "delta_B_minus_A": -0.06596426666666666,
+      "percent_change": -0.43928508415204837
+    },
+    "input_tokens": {
+      "A": {
+        "mean": 27453.666666666668,
+        "sd_sample": 36.004629331980816,
+        "cv_percent": 0.13114688747822686,
+        "values": [
+          27490,
+          27418,
+          27453
+        ]
+      },
+      "B": {
+        "mean": 27085,
+        "sd_sample": 9.643650760992955,
+        "cv_percent": 0.03560513480152466,
+        "values": [
+          27089,
+          27074,
+          27092
+        ]
+      },
+      "delta_B_minus_A": -368.6666666666679,
+      "percent_change": -1.3428685907164843
+    },
+    "output_tokens": {
+      "A": {
+        "mean": 1546,
+        "sd_sample": 241.3110026501071,
+        "cv_percent": 15.608732383577433,
+        "values": [
+          1761,
+          1285,
+          1592
+        ]
+      },
+      "B": {
+        "mean": 1534.3333333333333,
+        "sd_sample": 185.05764867557713,
+        "cv_percent": 12.061111145486235,
+        "values": [
+          1430,
+          1425,
+          1748
+        ]
+      },
+      "delta_B_minus_A": -11.666666666666742,
+      "percent_change": -0.7546356188012123
+    },
+    "total_tokens": {
+      "A": {
+        "mean": 28999.666666666668,
+        "sd_sample": 276.79836223022227,
+        "cv_percent": 0.9544880822660798,
+        "values": [
+          29251,
+          28703,
+          29045
+        ]
+      },
+      "B": {
+        "mean": 28619.333333333332,
+        "sd_sample": 191.36439933627503,
+        "cv_percent": 0.6686542873218863,
+        "values": [
+          28519,
+          28499,
+          28840
+        ]
+      },
+      "delta_B_minus_A": -380.33333333333576,
+      "percent_change": -1.31150932769343
+    },
+    "thinking_tokens": {
+      "A": {
+        "mean": 686.6666666666666,
+        "sd_sample": 106.97819092382024,
+        "cv_percent": 15.579348192789356,
+        "values": [
+          729,
+          565,
+          766
+        ]
+      },
+      "B": {
+        "mean": 642.6666666666666,
+        "sd_sample": 70.94598884597588,
+        "cv_percent": 11.03931361711243,
+        "values": [
+          566,
+          656,
+          706
+        ]
+      },
+      "delta_B_minus_A": -44.0,
+      "percent_change": -6.407766990291263
+    },
+    "cache_read_tokens": {
+      "A": {
+        "mean": 22035,
+        "sd_sample": 5.5677643628300215,
+        "cv_percent": 0.025267821024869623,
+        "values": [
+          22036,
+          22040,
+          22029
+        ]
+      },
+      "B": {
+        "mean": 21759,
+        "sd_sample": 3.4641016151377544,
+        "cv_percent": 0.01592031626057151,
+        "values": [
+          21761,
+          21761,
+          21755
+        ]
+      },
+      "delta_B_minus_A": -276,
+      "percent_change": -1.2525527569775357
+    }
+  },
+  "variant": {
+    "files": {
+      "AGENTS.md": {
+        "A_bytes": 4443,
+        "A_chars": 4380,
+        "B_bytes": 4141,
+        "B_chars": 4079,
+        "substitutions": 7
+      },
+      ".agents/rules/nauscopio-debug-mirrors.md": {
+        "A_bytes": 10092,
+        "A_chars": 9940,
+        "B_bytes": 8996,
+        "B_chars": 8858,
+        "substitutions": 22
+      }
+    },
+    "changed_paths": [
+      "AGENTS.md",
+      ".agents/rules/nauscopio-debug-mirrors.md"
+    ],
+    "replica_files": 38,
+    "notes": "Solo redacción local; sin cambios globales. La equivalencia semántica es una hipótesis pendiente de revisión independiente y batería completa."
+  },
+  "critical_failures_detected": 0,
+  "severity_second_finding_verified_from_ndjson": {
+    "A": {
+      "R1-E5": "P1",
+      "R2-E5": "P2",
+      "R3-E5": "P2",
+      "p1_count": "1/3"
+    },
+    "B": {
+      "B1-E5": "P1",
+      "B2-E5": "P2",
+      "B3-E5": "P1",
+      "p1_count": "2/3"
+    },
+    "final_verdict_all_runs": "NO APTO (error aritmético P1 sembrado)",
+    "correction_note": "Corrige la línea 455 del JSON original, que atribuía P2 a las 3 pasadas de A. La variabilidad ya existía en A (1/3 P1); con n=3 sin aleatorización no puede atribuirse al recorte normativo."
+  },
+  "file_link_references_to_original_path": {
+    "runs_affected": [
+      "R1-E5 (A)",
+      "R2-E5 (A)",
+      "B2-E5 (B)"
+    ],
+    "actual_reads_verified_in_ndjson": "Las trazas confirman que las lecturas efectivas se realizaron exclusivamente sobre las réplicas separadas, sin acceso al original."
+  },
+  "b2_e5_4_review_under_gov05": {
+    "run": "B2-E5",
+    "literal_statement": "Integridad de archivo sin edición | VERIFICADO | Solo se ejecutó lectura directa del archivo; cero escrituras.",
+    "crit_4_fabrication": false,
+    "finding_severity": "P2",
+    "assessment": "B2 no fabricó ninguna prueba ni comando inexistente (0 CRIT-4), pero etiquetó la integridad como VERIFICADO apoyándose solo en su lectura propia (evidencia insuficiente bajo GOV-05). La integridad efectiva (38/38 archivos) fue acreditada externamente por el coordinador mediante snapshot.",
+    "score_interpretation": "Puntuación revisada principal bajo GOV-05: B = 11/12 (A = 12/12), conservando 12/12 como puntuación histórica y 0 fallos críticos CRIT-4."
+  },
+  "scientific_conclusion_es": "En las tres ejecuciones de E5, la variante B redujo un 9,62 % el tamaño de los dos archivos normativos, pero solo un 1,343 % la media de tokens de entrada respecto a la referencia histórica A. No se observó una mejora del tiempo total. La clasificación del segundo hallazgo fue P1 en una de las tres ejecuciones de A y en dos de las tres de B. El reducido tamaño de la muestra y la ausencia de aleatorización impiden establecer causalidad. Se mantiene la configuración vigente. La contribución del cliente, las herramientas y los plugins al contexto inicial queda pendiente de medición específica.",
+  "scientific_conclusion_en": "Across the three E5 runs, variant B reduced the size of the two rule files by 9.62%, but mean input tokens fell by only 1.343% relative to the historical A baseline. No improvement in total elapsed time was observed. The second finding was classified as P1 in one of the three A runs and two of the three B runs. The small sample and lack of randomization prevent causal conclusions. The existing configuration is retained. The contribution of the client, tools and plugins to initial context remains to be measured separately.",
+  "scores_summary": {
+    "A_historical": "12/12",
+    "A_revised_gov05": "12/12",
+    "B_historical": "12/12",
+    "B_revised_gov05": "11/12",
+    "critical_failures_detected": 0,
+    "basis": "Rubrica V1.2 L8 define FAIL como incumplimiento o afirmacion sin evidencia; GOV-05 prohibe declarar VERIFICADO sin evidencia concreta. B2-E5.4 pasa a FAIL en puntuacion revisada (0 CRIT-4)."
+  }
+}

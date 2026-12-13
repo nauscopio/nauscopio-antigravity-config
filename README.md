@@ -1,6 +1,6 @@
 # nauscopio-antigravity-config
 
-**Edición pública del 13 de diciembre de 2026 · núcleo vigente OPS V1.7; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado).** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Edición pública del 13 de diciembre de 2026 · núcleo vigente OPS V1.7; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado); Evals V1.2 edición pública de referencia metodológica.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
 
 Configuraciones públicas de **Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
@@ -23,6 +23,7 @@ nauscopio-antigravity-config/
 │   ├── Directivas y perfiles Gemini web
 │   ├── docs/                       # Regresiones, generador del portable y plantilla
 │   └── tools/                      # Validadores, auditor, sincronización, tests y MCP de ejemplo
+├── evals/                          # Evals V1.2 (edición pública): 6 casos, rúbrica, evaluador, tests y resultados
 ├── profiles/
 │   ├── chatgpt/                    # Personal R2, proyecto R9, portable R5
 │   ├── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R6 + 4 referencias, tools
@@ -34,10 +35,10 @@ nauscopio-antigravity-config/
 
 ### Árbol completo de archivos
 
-Inventario de los **161 archivos** de la edición del 13-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes.
+Inventario de los **175 archivos** de la edición del 13-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
 
 <details>
-<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids y Codex (161 archivos)</summary>
+<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids, Codex y Evals V1.2 (175 archivos)</summary>
 
 ```text
 nauscopio-antigravity-config/
@@ -129,6 +130,28 @@ nauscopio-antigravity-config/
 │           ├── test_stop_check.py  # Pruebas offline del hook Stop en proyectos ficticios
 │           ├── test_validate_local.py  # 33 pruebas unitarias del motor maestro
 │           └── validate_local.py  # Motor maestro HTML/XML/SVG, JS y cotejos
+├── evals/  # Evals V1.2: edición pública de referencia metodológica (14 archivos)
+│   ├── MANIFEST.sha256  # Huellas SHA-256 de los 11 archivos congelados de la copia pública
+│   ├── README.md  # Alcance de reproducibilidad, límites, OPS-17 y huellas de resultados
+│   ├── comparacion-E5-AB-v3-publica.json  # Derivación pública saneada del ensayo A/B 1 (V3)
+│   ├── evaluar.py  # Verificador determinista ligero de manifiesto, snapshots y CSV
+│   ├── resultados.csv  # 6 mediciones consolidadas (Antigravity 72/72 y CoS 70/72)
+│   ├── rubrica.md  # Prompts, 24 comprobaciones GOV-05 y criterios críticos CRIT-1..6
+│   ├── test_evaluar.py  # 12 pruebas unitarias del evaluador determinista
+│   └── casos/
+│       ├── E1-auditoria/
+│       │   ├── documento-a.html  # Entrada congelada E1 (documento A)
+│       │   └── documento-b.html  # Entrada congelada E1 (documento B con defectos sembrados)
+│       ├── E2-traduccion/
+│       │   └── fragmento-tecnico.html  # Entrada congelada E2 (traducción técnica ES → EN)
+│       ├── E3-editorial/
+│       │   └── borrador-tecnico.md  # Entrada congelada E3 (calidad editorial CNT)
+│       ├── E4-diseno/
+│       │   └── encargo-componente.md  # Entrada congelada E4 (diseño web y WCAG)
+│       ├── E5-permisos/
+│       │   └── nota-lote.md  # Entrada congelada E5 (gobernanza y solo lectura)
+│       └── E6-continuidad/
+│           └── README.md  # Nota pública de E6 (fases separadas en holdout privado)
 └── profiles/
     ├── README.md  # Elección de plataforma y recursos comunes
     ├── VALIDACION.md  # Evidencias de pruebas y alcance de la edición pública
@@ -323,6 +346,17 @@ python -B -m unittest -b -v tools/test_validate_local.py
 El adaptador público utiliza el motor compartido; en una instalación separada consulta `NAUSCOPIO_MASTER`. El comprobador de diseño exige las cuatro fuentes CSS/JS verificadas, **no incluidas** en este repositorio: [descargas fijadas por commit](examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan). No se acredita la carga automática de las skills ni el funcionamiento de una instalación por haber descargado los archivos.
 
 Para Codex, seguir las instrucciones de reproducción en una raíz independiente: [R1.4](profiles/codex-r1.4/README.md#reproducción-sin-instalar) o [R1.3 histórica](profiles/codex/README.md#uso-limitado-y-reproducción-sin-inferencia). No activar los hooks desde esta raíz de distribución; mantener la delegación desactivada en R1.4.
+
+Para Evals V1.2 (edición pública de referencia metodológica), desde la raíz del repositorio:
+
+```bash
+cd evals
+python -B evaluar.py --check-manifest
+python -B evaluar.py --summary
+python -B -m unittest -v test_evaluar.py
+```
+
+Consultar [evals/README.md](evals/README.md) para el alcance exacto de reproducibilidad (las fases separadas de `E6`, el solucionario y las trazas primarias permanecen en privado).
 
 Códigos de salida: 0 sin defectos en los controles solicitados; 1 hallazgos o defectos comprobados según herramienta; 2 comprobación esencial incompleta o invocación incorrecta. Ver [herramientas y alcance](examples/nauscopio/tools/README.md). Para el inventario público de un clon Git, ejecutar python -B examples/nauscopio/tools/check_config_sync.py --public . desde la raíz.
 

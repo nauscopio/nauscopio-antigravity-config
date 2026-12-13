@@ -1,0 +1,34 @@
+<section id="sec-impedancia">
+  <h2>Comportamiento de la impedancia bajo carga</h2>
+  <p>En mediciones de laboratorio, un altavoz con impedancia nominal de 8 Ω puede resultar mucho más exigente para el amplificador cuando se analiza su EPDR (resistencia equivalente de disipación de pico, que expresa la carga resistiva equivalente desde el punto de vista de la disipación de potencia de pico en los dispositivos de salida del amplificador, combinando módulo y ángulo de fase). En el ensayo de <a href="#tabla-impedancia">la tabla de impedancia</a>, el nivel medido a 1 kHz alcanzó 92 dB SPL con una variación de hasta un 14 % respecto a la especificación del fabricante, aunque ese margen puede variar según la sala.</p>
+  <p>Antes de publicar cualquier cambio relevante, se exigen al menos 3 comprobaciones independientes que verifiquen cálculos, enlaces e impresión.</p>
+
+  <table id="tabla-impedancia">
+    <thead>
+      <tr>
+        <th scope="col">Parámetro</th>
+        <th scope="col">Valor medido</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td data-label="Parámetro">Sensibilidad a 1 kHz</td>
+        <td data-label="Valor medido">92 dB SPL</td>
+      </tr>
+      <tr>
+        <td data-label="Parámetro">Impedancia nominal</td>
+        <td data-label="Valor medido">8 Ω</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <figure id="fig-carga">
+    <svg viewBox="0 0 320 80" role="img" aria-label="Esquema simplificado de amplificador hacia altavoz de 8 ohmios">
+      <rect x="10" y="20" width="120" height="40" rx="6"></rect>
+      <text x="70" y="45" text-anchor="middle">Amplificador</text>
+      <rect x="190" y="20" width="120" height="40" rx="6"></rect>
+      <text x="250" y="45" text-anchor="middle">Altavoz (8 Ω)</text>
+    </svg>
+    <figcaption>Relación directa entre etapa de salida y carga compleja.</figcaption>
+  </figure>
+</section>

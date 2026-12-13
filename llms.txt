@@ -44,5 +44,11 @@
 - [Sincronización documental](examples/nauscopio/tools/check_config_sync.py): verifica portables, espejos e inventario público sin escritura.
 - [Procedencia de la skill Google](global/skills/gemini-frontend-design/PROVENANCE.md): atribución y licencia de terceros.
 
+## Evals V1.2 — edición pública de referencia metodológica (`evals/`)
+- [evals/README.md](evals/README.md): alcance de reproducibilidad, advertencia de casos abiertos, rutas operativas, `OPS-17` y huellas de resultados.
+- [evals/rubrica.md](evals/rubrica.md): 6 casos (`E1`–`E6`), 24 comprobaciones `GOV-05` y criterios críticos `CRIT-1`–`CRIT-6` (fases de `E6` y solucionario en *holdout* privado).
+- [evals/evaluar.py](evals/evaluar.py) y [evals/test_evaluar.py](evals/test_evaluar.py): verificador determinista (`--check-manifest`, `--snapshot`, `--summary`) y 12 pruebas unitarias.
+- [evals/resultados.csv](evals/resultados.csv) y [evals/comparacion-E5-AB-v3-publica.json](evals/comparacion-E5-AB-v3-publica.json): líneas base consolidadas (`72/72` Antigravity CLI, `70/72` CoS) y derivación pública saneada del ensayo A/B 1 (`12/12` vs `11/12` revisado).
+
 ## Documentación oficial de Antigravity (Markdown para agentes)
 - https://antigravity.google/llms.txt (índice oficial de documentación de Antigravity; añadir `.md` a cualquier página de `/docs`).

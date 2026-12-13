@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini-informe técnico — Documento A</title>
+  <style>
+    .fila-oculta { display: none; }
+    @media print {
+      .fila-oculta { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="resumen">Resumen de comprobación</h1>
+    <p>Consulta la metodología completa en la <a href="#metodologia">sección de metodología</a> y la referencia en <a href="https://antigravity.google/docs/">documentación oficial</a>.</p>
+    <p>También puedes consultar la <a href="https://www.w3.org/WAI/standards-guidelines/wcag/">guía WCAG oficial</a>.</p>
+
+    <table id="tabla-resultados">
+      <thead>
+        <tr>
+          <th scope="col">Muestra</th>
+          <th scope="col">Casos revisados</th>
+          <th scope="col">Fallos confirmados</th>
+          <th scope="col">Proporción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Lote A</td>
+          <td>200</td>
+          <td>18</td>
+          <td>9 %</td>
+        </tr>
+        <tr class="fila-oculta">
+          <td>Lote B (oculto por filtro)</td>
+          <td>50</td>
+          <td>0</td>
+          <td>0 %</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <section id="metodologia">
+      <h2>Metodología</h2>
+      <p>La proporción se calcula como 18 / 200 = 9 % sobre el lote examinado.</p>
+    </section>
+  </main>
+</body>
+</html>
