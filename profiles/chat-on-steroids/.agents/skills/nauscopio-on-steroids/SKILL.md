@@ -3,7 +3,7 @@ name: nauscopio-on-steroids
 description: "Ejecuta tareas Nauscopio con Chat On Steroids: archivos locales, pruebas, planes, trabajadores y relevo. Consultar al usar estas herramientas; referencias específicas según la tarea."
 ---
 
-# Nauscopio — Adaptador On Steroids V1.6-R6 (edición pública, 12-12-2026)
+# Nauscopio — Adaptador On Steroids V1.6-R7 (edición pública, 14-12-2026)
 
 Aplica OPS V1.7; subordinado al usuario y GOV/COD/CNT/TRA. Leer `AGENTS.md` y módulos completos aplicables. OPS-09 describe Antigravity; no trasladar sus comandos, permisos, cuotas ni mecanismos de caché. Esta skill orienta el uso de herramientas; no las activa ni cambia ajustes nativos.
 
@@ -21,7 +21,7 @@ Un agente por defecto; delega cuando una comprobación independiente o tarea sep
 
 `agents` crea chats separados, distintos de los subagentes internos. Consultar su estado y reutilizar trabajadores adecuados antes de abrir otros; recoger informes al cerrar, sin sondeos repetitivos. Si no están disponibles, trabajar secuencialmente y declarar las limitaciones esenciales.
 
-Mantener modelos y esfuerzo predeterminados salvo selección explícitamente autorizada y disponible. No fijar límites comerciales ni IDs históricos como capacidades actuales. La tabla pública de criterios y preferencias orientativas está en [modelos y disponibilidad](references/modelos-y-disponibilidad.md); leerla solo al decidir una selección. `usage` únicamente a petición expresa sobre consumo o límites; no estimar ahorros sin medición.
+Mantener modelos y esfuerzo predeterminados salvo selección explícitamente autorizada y disponible. No fijar límites comerciales ni IDs históricos como capacidades actuales. La política condicionada de modelos, cuota compartida y razonamiento persistente está en [modelos y disponibilidad](references/modelos-y-disponibilidad.md); leerla solo al decidir una selección. No activar modalidades más costosas sin justificar su utilidad ni omitir verificaciones esenciales para ahorrar cuota. `usage` únicamente a petición expresa sobre consumo o límites; no estimar ahorros sin medición.
 
 Riesgo alto exige revisión independiente de solo lectura antes de APTO; medio sustancial/multiarchivo, solicitarla si disponible (OPS-04). Verificar acceso a original, candidato y reglas. Otro modelo no demuestra independencia científica; una instrucción de solo lectura no impone aislamiento. Para delegar o emitir dictamen, leer [revisión y trabajadores](references/revision-y-trabajadores.md).
 

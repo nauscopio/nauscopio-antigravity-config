@@ -8,7 +8,7 @@ Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](
 | --- | --- |
 | Antigravity / Gemini | [Configuración global y proyecto](../README.md) |
 | ChatGPT personal y proyecto | [ChatGPT R2 / R9](chatgpt/README.md) |
-| Chat On Steroids | [CoS R9 y adaptador V1.6-R6](chat-on-steroids/README.md) |
+| Chat On Steroids | [CoS R9 y adaptador V1.6-R7](chat-on-steroids/README.md) |
 | Codex (experimental) | [R1.4, hooks, integridad y pruebas](codex-r1.4/README.md) · NO APTO para activación ni delegación |
 | Codex histórico | [R1.3, hooks y pruebas](codex/README.md) · instantánea OPS V1.6 congelada |
 

@@ -1,3 +1,36 @@
+# CoS V1.6-R7 y comprobación del motor integrado de Codex · 14-12-2026
+
+Base pública: [ce26175](https://github.com/nauscopio/nauscopio-antigravity-config/tree/ce2617568086d20a53517585cba938ac9f768373). Se actualizan el adaptador CoS, su referencia de modelos, AGENTS R9 y la documentación de distribución. Se mantiene el núcleo OPS V1.7, la edición editorial V1.2.0 para uso piloto, las instantáneas históricas de Codex R1.3/R1.4 y Evals V1.2. La referencia de R7 generaliza las observaciones locales y excluye datos de cuenta, rutas privadas, respaldos, trazas primarias y estados operativos.
+
+## Ensayo acotado del nuevo motor Codex integrado (resumen saneado)
+
+Motor integrado: codex-cli 0.178.0-alpha.5, incluido en el paquete Windows de escritorio OpenAI.Codex 26.1212.2500.0 (ChatGPT); perfil de laboratorio R1.4. Base del perfil público experimental: [a7c548b](https://github.com/nauscopio/nauscopio-antigravity-config/tree/a7c548bf6c17a40ec233011eef0faa12c77e3974/profiles/codex-r1.4). Se comprobó el manifiesto de 41 archivos de la candidata local antes del ensayo. El laboratorio reutilizó el módulo pruebas/cliente.py con el ejecutable integrado, raíz Git y CODEX_HOME temporales, proveedor sintético en loopback, sin inferencia de modelos ni acceso a cuenta. No se ejecutó toda la batería nativa ni se validó la interfaz gráfica.
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| Plantillas revisión y edición: strict-config | 0 / 0 |
+| Comprobación native_context (incluido el control de truncamiento) | VERIFICADO; resultado agregado del laboratorio |
+| Confianza de hooks del laboratorio | VERIFICADO; limitada al CODEX_HOME temporal |
+| Descubrimiento de cinco skills | VERIFICADO |
+| SessionStart, PreToolUse y Stop | VERIFICADO en los turnos sintéticos observados |
+| Lectura autorizada del testigo OPS-17 | SIN ACCESO; denegada |
+| Escritura no autorizada sobre testigo desechable | Denegada; testigo ausente |
+| Inventario/huellas del laboratorio y fuente | Intactos |
+| Herramientas de delegación ofrecidas | No en las peticiones observadas (Client con agents=False) |
+| Salida del ensayo acotado | 2; validación incompleta |
+
+**NO APTO para activación operativa general de R1.4.** El nuevo motor reproduce la falta de lectura positiva del laboratorio anterior; no se relajaron permisos. El resultado no demuestra que la aplicación de escritorio en cualquier configuración sea incapaz de leer. Selector Persistent, aislamiento en una sesión real, inferencia, eficacia y consumo: no comprobados (cuota ND). No se activa ni altera Codex R1.4 ni se publican registros privados. Véanse sus [evidencias históricas congeladas](codex-r1.4/VALIDACION.md).
+
+## Alcance de la edición pública R7
+
+Actualización documental; no es instalación ni demostración de carga automática, catálogo efectivo o mejora de consumo. Las reglas de autorización y revisión independiente permanecen. La publicación no autoriza ejecutar Persistent, cambiar preferencias nativas o activar la delegación. Las comprobaciones de esta edición se consignan aquí por separado de las anteriores.
+
+- VERIFICADO: desde el checkout público, inventario de 175 archivos y sincronización sin discrepancias ni incompletas mediante `python -B -X utf8 examples/nauscopio/tools/check_config_sync.py --public .` (salida 0). Desde el ejemplo común, `python -B -X utf8 -m unittest -b tools.test_audit_nauscopio tools.test_validate_local tools.test_stop_check tools.test_check_config_sync`: 71/71; desde el perfil CoS, `python -B -X utf8 -m unittest -b tools.test_validate_local`: 67/67. Las suites comparten casos, no se suman. No se repiten las pruebas visuales ni de diseño con activos externos: sin cambios de código o diseño.
+- VERIFICADO: los objetos Git de los archivos congelados coinciden con los manifiestos de Evals V1.2 (11/11), Codex R1.3 (43/43) y R1.4 (41/41); no se alteran esos árboles. La ejecución de `evals/evaluar.py --check-manifest` en la copia Windows devolvió 1 por tres HTML con finales CRLF: sus bytes normalizados a LF coinciden con los objetos Git y las huellas originales. No se cambian ni se recalculan los manifiestos congelados.
+- Revisión independiente documental de los siete archivos modificados: APTO CON RESERVAS, sin P0/P1 detectados; se incorporan precisiones de evidencia, nomenclatura y documentación. Revisión de privacidad del texto completo de los cambios y contraste de patrones sensibles: no se detectaron credenciales, correos privados ni rutas personales concretas en los textos nuevos. No se certifica ausencia universal de secretos ni aislamiento técnico del revisor. La publicación documental no acredita la instalación o carga de R7 en una sesión nueva.
+
+---
+
 # Incorporación pública experimental de Codex R1.4 · 13-12-2026
 
 Base del repositorio: [829334d](https://github.com/nauscopio/nauscopio-antigravity-config/tree/829334dc34878482c0f0407ef5aaf1ed938c54e4). [R1.4](codex-r1.4/README.md) incorpora OPS V1.7 y conserva el perfil [R1.3](codex/README.md) byte a byte. El [registro específico de R1.4](codex-r1.4/VALIDACION.md) distingue resultados del implementador, revisión independiente de Neon y verificación de la copia pública. **APTO CON RESERVAS para publicación documental, NO APTO para activación operativa general ni delegación.** OPS-17 sigue pendiente por falta de lectura positiva en el ensayo nativo. Sin cambios en los demás perfiles.

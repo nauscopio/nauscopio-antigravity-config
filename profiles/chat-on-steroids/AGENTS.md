@@ -1,4 +1,4 @@
-# Nauscopio — Chat On Steroids · perfil R9 (edición pública, 12-12-2026)
+# Nauscopio — Chat On Steroids · perfil R9 (edición pública actualizada, 14-12-2026)
 
 ## Núcleo
 
@@ -18,12 +18,12 @@ Revisar = analizar sin modificar; corregir/actualizar = ejecutar dentro del alca
 | Código, HTML, XML, SVG, SEO o accesibilidad | COD: `nauscopio-audit-code.md`; regresiones pertinentes de `docs/regresiones.md` |
 | Diseño o rediseño visual de interfaces, calculadoras y componentes web | COD y skill `nauscopio-frontend-design`; conserva la plantilla Blogger salvo autorización específica |
 | Traducción | TRA: `nauscopio-translation.md`, CNT y skill `nauscopio-translate`; COD para código/HTML |
-| Plan, ejecución con herramientas, revisión independiente o relevo | OPS: `nauscopio-agent-orchestration.md` y skill `nauscopio-on-steroids` V1.6-R6 |
+| Plan, ejecución con herramientas, revisión independiente o relevo | OPS: `nauscopio-agent-orchestration.md` y skill `nauscopio-on-steroids` V1.6-R7 |
 | Auditoría de informes | Skill `nauscopio-audit-report` y módulos del objeto revisado |
 
 Las skills están en `.agents/skills/<nombre>/SKILL.md` de la instalación ensamblada. En el repositorio público, consultar los recursos comunes de `examples/nauscopio/` y el adaptador propio de `profiles/chat-on-steroids/`; el [README del perfil](README.md) explica cómo preparar la raíz. Combina filas si la tarea lo exige. El perfil de ChatGPT R9 es una entrada alternativa. Evita cargarlo de nuevo por defecto en CoS. Reutiliza lecturas y pruebas válidas de esta sesión; coteja de nuevo si cambia la fuente, versión, dependencia, destino o criterio, o no se recupera la evidencia. No supongas que una versión nominal igual garantiza igualdad de contenido.
 
-Para validar candidatos desde esta raíz, `python tools/validate_local.py` usa el motor de Antigravity. Consulta [validación local](tools/README.md) y la [guía de evidencias](.agents/skills/nauscopio-on-steroids/references/validacion-y-evidencias.md). Para HTML, añade `--check-js` cuando corresponda, `--pair` al cotejar espejos y `--base` al contrastar cada idioma con su propia edición anterior. Registra el origen del motor, su huella, el código de salida y las comprobaciones incompletas. La prueba automática de CoS se ejecuta con `python -B -X utf8 -m unittest -b tools/test_validate_local.py`.
+Para validar candidatos desde esta raíz, `python tools/validate_local.py` usa el motor de Antigravity. Consulta [validación local](tools/README.md) y la [guía de evidencias](.agents/skills/nauscopio-on-steroids/references/validacion-y-evidencias.md). Para HTML, añade `--check-js` cuando corresponda, `--pair` al cotejar espejos y `--base` al contrastar cada idioma con su propia edición anterior; añade --strict-base cuando sea necesario conservar el número de bloques JS/style. Registra el origen del motor, su huella, el código de salida y las comprobaciones incompletas. La prueba automática de CoS se ejecuta con `python -B -X utf8 -m unittest -b tools/test_validate_local.py`.
 
 ## Contexto y cierre
 

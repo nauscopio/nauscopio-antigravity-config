@@ -1,11 +1,11 @@
 # Chat On Steroids — Nauscopio
 
-**Edición pública del 12 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Edición pública del 14 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
 
-Perfil R9 y adaptador V1.6-R6, sobre la edición saneada del 11-12-2026.
+Perfil R9 y adaptador V1.6-R7, sobre la edición saneada del 11-12-2026. R7 actualiza la política de modelos y consumo ante la integración de Chat y Work; no cambia los módulos maestros ni activa modalidades nativas. Véase [validación pública](../VALIDACION.md).
 
 - [AGENTS.md](AGENTS.md): entrada específica de CoS; no usar simultáneamente el AGENTS de Antigravity.
-- [Adaptador V1.6-R6](.agents/skills/nauscopio-on-steroids/SKILL.md) y cuatro referencias condicionadas: [continuidad](.agents/skills/nauscopio-on-steroids/references/continuidad-y-aislamiento.md), [modelos](.agents/skills/nauscopio-on-steroids/references/modelos-y-disponibilidad.md), [revisión](.agents/skills/nauscopio-on-steroids/references/revision-y-trabajadores.md) y [validación](.agents/skills/nauscopio-on-steroids/references/validacion-y-evidencias.md).
+- [Adaptador V1.6-R7](.agents/skills/nauscopio-on-steroids/SKILL.md) y cuatro referencias condicionadas: [continuidad](.agents/skills/nauscopio-on-steroids/references/continuidad-y-aislamiento.md), [modelos](.agents/skills/nauscopio-on-steroids/references/modelos-y-disponibilidad.md), [revisión](.agents/skills/nauscopio-on-steroids/references/revision-y-trabajadores.md) y [validación](.agents/skills/nauscopio-on-steroids/references/validacion-y-evidencias.md).
 - [Herramientas](tools/README.md): adaptador del motor común y pruebas de integración.
 
 ## Instalación selectiva

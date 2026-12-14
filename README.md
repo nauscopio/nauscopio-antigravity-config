@@ -1,6 +1,6 @@
 # nauscopio-antigravity-config
 
-**Edición pública del 14 de diciembre de 2026 · núcleo vigente OPS V1.7; Editorial V1.2.0 para uso piloto; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado); Evals V1.2 edición pública de referencia metodológica.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Edición pública del 14 de diciembre de 2026 · núcleo vigente OPS V1.7; CoS V1.6-R7; Editorial V1.2.0 para uso piloto; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado); Evals V1.2 edición pública de referencia metodológica.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
 
 Configuraciones públicas de **Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
@@ -26,7 +26,7 @@ nauscopio-antigravity-config/
 ├── evals/                          # Evals V1.2 (edición pública): 6 casos, rúbrica, evaluador, tests y resultados
 ├── profiles/
 │   ├── chatgpt/                    # Personal R2, proyecto R9, portable R5
-│   ├── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R6 + 4 referencias, tools
+│   ├── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R7 + 4 referencias, tools
 │   ├── codex/                      # R1.3 experimental, instantánea congelada
 │   └── codex-r1.4/                 # R1.4 experimental, OPS V1.7
 ├── llms.txt                        # Índice compacto para agentes
@@ -161,7 +161,7 @@ nauscopio-antigravity-config/
     │   ├── .agents/
     │   │   └── skills/
     │   │       └── nauscopio-on-steroids/
-    │   │           ├── SKILL.md  # Adaptador CoS V1.6-R6, edición pública
+    │   │           ├── SKILL.md  # Adaptador CoS V1.6-R7, edición pública
     │   │           └── references/
     │   │               ├── continuidad-y-aislamiento.md  # Contexto, relevo, métricas y aislamiento
     │   │               ├── modelos-y-disponibilidad.md  # Criterios orientativos; no estado de cuenta
@@ -304,7 +304,7 @@ Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen]
 
 - **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
 - **ChatGPT:** [perfil personal R2, proyecto R9 y portable R5](profiles/chatgpt/README.md). El R3 anterior se conserva como referencia histórica.
-- **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R6](profiles/chat-on-steroids/README.md).
+- **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R7](profiles/chat-on-steroids/README.md). Política de selección y cuota actualizada para la transición de Chat/Work; [validación pública y límites](profiles/VALIDACION.md).
 - **Codex (experimental):** [Nauscopio-Codex R1.4](profiles/codex-r1.4/README.md), OPS V1.7, preflight de integridad, perfiles separados; APTO CON RESERVAS para publicación documental, NO APTO para activación general o delegación (OPS-17 pendiente). [R1.3 histórica](profiles/codex/README.md) conserva OPS V1.6 sin cambios; no mezclar perfiles.
 - **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluida la [edición editorial V1.2.0](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La skill editorial V1.2.0 mantiene bachillerato por defecto e incorpora ESO por petición expresa. Publicación documental para uso piloto, con reservas: sin prueba de carga automática ni superioridad pedagógica demostrada. Las copias de Codex R1.3/R1.4 conservan sus bytes originales. El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
 - [Mapa de perfiles](profiles/README.md) y [documentación oficial de Antigravity para agentes](https://antigravity.google/llms.txt).
