@@ -43,6 +43,7 @@ Antes de editar, identificar **origen/versión, usuario y tarea, problema compro
 - **Datos:** proteger fórmulas, unidades, escalas, SVG, pies, referencias y condiciones. Una tabla no se convierte en tarjetas cuando perjudica comparar columnas; ilustraciones solo si aportan valor o se solicitan.
 - **Uso:** entradas etiquetadas, errores legibles y recuperación; teclado, foco visible, estados y cierres accesibles. Animación breve solo si explica algo; respetar `prefers-reduced-motion` y evitar `transition: all`.
 - **Integración:** aprovechar CSS/JS del proyecto; no añadir tipografías, librerías, llamadas de red, visores o imágenes decorativas por rutina. Captura atractiva ≠ rendimiento o accesibilidad demostrados.
+- **Conjunto de SVG:** en informes con varias figuras, reutilizar las clases CSS y `<defs>`/`<marker>` compartidos del documento (sin duplicar estilos inline ni definiciones en cada SVG), comprobar que ningún `<text>` desborda su caja (`getBBox()`) y conservar intactos los SVG históricos ya validados salvo defecto real.
 
 Los umbrales concretos (WCAG 2.2, reflujo, ampliación, áreas táctiles) y pruebas por componente figuran en `references/pruebas-visuales.md`.
 
