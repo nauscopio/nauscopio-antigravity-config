@@ -31,7 +31,7 @@
 - [Regresiones](examples/nauscopio/docs/regresiones.md): casos técnicos y privacidad, según tarea.
 - [examples/nauscopio/AGENTS.md](examples/nauscopio/AGENTS.md): Reglas ligeras de proyecto (prevalecen sobre las globales).
 - [examples/nauscopio/DESIGN.md](examples/nauscopio/DESIGN.md): Identidad visual V1.1.0 en YAML + Markdown (tokens claro/oscuro/impresión, contraste AA, componentes `#p52-report`).
-- [examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md): V1.1.0: edición y humanización de prosa; aprendizaje solo de correcciones reales autorizadas, preservando significado y certeza.
+- [examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md): V1.2.0 (piloto): edición de prosa; bachillerato por defecto, ESO por petición expresa; comprobación pedagógica, autoría transparente y aprendizaje solo de correcciones reales autorizadas. Publicación documental; carga automática y eficacia superior no demostradas.
 - [examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md): Registro vivo de patrones de estilo a evitar/preferir.
 - [examples/nauscopio/.agents/skills/nauscopio-frontend-design/SKILL.md](examples/nauscopio/.agents/skills/nauscopio-frontend-design/SKILL.md): Diseño visual y usabilidad (V1.2.0) con carga condicional de `DESIGN.md`.
 - [examples/nauscopio/.agents/skills/nauscopio-frontend-design/references/pruebas-visuales.md](examples/nauscopio/.agents/skills/nauscopio-frontend-design/references/pruebas-visuales.md): Lista de comprobaciones visuales y accesibilidad WCAG 2.2.
