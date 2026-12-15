@@ -107,6 +107,28 @@ def public_files(repo):
     return set(subprocess.check_output(args, timeout=10).decode("utf-8").split("\0")) - {""}
 
 
+def strip_fenced_code(text):
+    """Remove Markdown fenced code blocks respecting fence char (` or ~) and length."""
+    out = []
+    fence_char = None
+    fence_len = 0
+    for line in text.splitlines(keepends=True):
+        stripped = line.lstrip(" \t")
+        if fence_char is None:
+            m = re.match(r"^(`{3,}|~{3,})", stripped)
+            if m:
+                fence_char = m.group(1)[0]
+                fence_len = len(m.group(1))
+                continue
+            out.append(line)
+        else:
+            m_close = re.match(rf"^({re.escape(fence_char)}{{{fence_len},}})[ \t]*\r?\n?$", stripped)
+            if m_close:
+                fence_char = None
+                fence_len = 0
+    return "".join(out)
+
+
 def check_public(repo):
     errors, incomplete = [], []
     example = repo / "examples/nauscopio"
@@ -138,13 +160,25 @@ def check_public(repo):
         except (OSError, UnicodeError):
             incomplete.append("Documento no disponible: " + rel)
             continue
-        for match in re.finditer(r"\]\(([^)\s]+)\)", text):
-            dest = unquote(match[1].split("#", 1)[0])
+        stripped = strip_fenced_code(text)
+        repo_resolved = repo.resolve()
+        for match in re.finditer(r"\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+[^)\n]*)?\)", stripped):
+            raw_dest = (match[1] or match[2]).strip()
+            dest = unquote(raw_dest.split("#", 1)[0])
             if not dest or dest.startswith(("https://", "http://", "mailto:", "/")):
                 continue
             target = ((repo / rel).parent / dest).resolve()
-            if not target.is_relative_to(repo.resolve()) or not target.exists():
+            if not target.is_relative_to(repo_resolved) or not target.exists():
                 errors.append("Enlace local sin destino: " + rel)
+                continue
+            rel_target = target.relative_to(repo_resolved).as_posix()
+            if target.is_file():
+                if rel_target not in files:
+                    errors.append("Enlace local fuera del inventario público: " + rel)
+            elif target.is_dir():
+                prefix = "" if rel_target == "." else rel_target + "/"
+                if not any(f.startswith(prefix) for f in files):
+                    errors.append("Enlace local a directorio vacío en inventario público: " + rel)
     return errors, incomplete
 
 

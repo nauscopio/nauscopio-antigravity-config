@@ -225,6 +225,10 @@ class PageParser(HTMLParser):
         self._in_h3: bool = False
         self._h3_buf: list[str] = []
 
+    _VOID_TAGS: frozenset[str] = frozenset(
+        {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+    )
+
     def _check_jsdelivr(self, url_val: str) -> None:
         if not url_val:
             return
@@ -237,7 +241,9 @@ class PageParser(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
         ad = _attr_map(attrs)
-        self._tag_stack.append(t)
+        is_void = t in self._VOID_TAGS
+        if not is_void:
+            self._tag_stack.append(t)
 
         if t == "html" and not self.html_lang:
             self.html_lang = ad.get("lang", "").strip()
@@ -252,10 +258,11 @@ class PageParser(HTMLParser):
             if ad.get("role", "").lower() == "navigation":
                 self.div_role_nav_count += 1
 
-        if self._filter_pills_depth > 0:
-            self._filter_pills_depth += 1
-        elif _has_class(ad, "na-filter-pills"):
-            self._filter_pills_depth = 1
+        if not is_void:
+            if self._filter_pills_depth > 0:
+                self._filter_pills_depth += 1
+            elif _has_class(ad, "na-filter-pills"):
+                self._filter_pills_depth = 1
 
         if _has_class(ad, "indice-card") or _has_class(ad, "ai-index-card"):
             self.indice_cards += 1
@@ -333,6 +340,8 @@ class PageParser(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
+        if t in self._VOID_TAGS:
+            return
         if self._tag_stack:
             self._tag_stack.pop()
 
@@ -1180,174 +1189,265 @@ def run_browser_checks(
     failed_requests_total = 0
     mobile_overflows = 0
     rate_limited_pages = 0
+    error_pages = 0
     lcp_values: list[float] = []
     cls_values: list[float] = []
     checked = 0
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx_desk = browser.new_context(viewport={"width": 1280, "height": 900})
-        ctx_mob = browser.new_context(viewport={"width": 375, "height": 812})
-        ctx_mob.add_init_script(CWV_INIT_SCRIPT)
+    def _safe_close(resource: Any) -> None:
+        if resource is not None:
+            try:
+                resource.close()
+            except Exception:
+                pass
+
+    def _emit_observed_errors(
+        page_audit: PageAudit, console_errs: list[str], failed_reqs: list[str]
+    ) -> None:
+        nonlocal console_errors_total, failed_requests_total
+        console_errors_total += len(console_errs)
+        failed_requests_total += len(failed_reqs)
+        if console_errs:
+            page_audit.findings.append(
+                Finding(
+                    rule_id="COD-08",
+                    severity="P1",
+                    kind="defecto probado",
+                    url=page_audit.url,
+                    message=f"Errores de consola JS en navegador ({len(console_errs)})",
+                    evidence="; ".join(console_errs[:3]),
+                )
+            )
+        if failed_reqs:
+            page_audit.findings.append(
+                Finding(
+                    rule_id="COD-08",
+                    severity="P1",
+                    kind="defecto probado",
+                    url=page_audit.url,
+                    message=f"Peticiones fallidas >=400 en navegador ({len(failed_reqs)})",
+                    evidence="; ".join(failed_reqs[:3]),
+                )
+            )
+
+    def _is_main_document_response(res: Any, norm_page_url: str) -> bool:
+        req = getattr(res, "request", None)
+        if req is not None:
+            frame = getattr(req, "frame", None)
+            if frame is not None and getattr(frame, "parent_frame", None) is not None:
+                return False
+            req_type = getattr(req, "resource_type", None)
+            is_nav_fn = getattr(req, "is_navigation_request", None)
+            is_nav = bool(is_nav_fn()) if callable(is_nav_fn) else False
+            if req_type is not None or callable(is_nav_fn):
+                return req_type == "document" or is_nav
+        return normalize_url(res.url) == norm_page_url
+
+    def _run_viewport(
+        ctx: Any, url: str, norm_page_url: str, *, capture_metrics: bool
+    ) -> dict[str, Any]:
+        console_errs: list[str] = []
+        failed_reqs: list[str] = []
+        main_doc_rate_limited = False
+        subresource_rate_limited = False
+        metrics: dict[str, Any] | None = None
+        exc: Exception | None = None
+        pg = None
         try:
-            ok_pages = [pa for pa in pages if pa.status_code == 200]
-            total = len(ok_pages)
-            for idx, page_audit in enumerate(ok_pages, start=1):
-                console_errs: list[str] = []
-                failed_reqs: list[str] = []
-                rate_limited = False
-                page = None
-                mpage = None
-                try:
-                    page = ctx_desk.new_page()
+            pg = ctx.new_page()
 
-                    def _on_console(msg: Any, buf: list[str] = console_errs) -> None:
-                        if msg.type == "error" and "429" not in msg.text:
-                            buf.append(msg.text)
+            def _on_console(msg: Any, buf: list[str] = console_errs) -> None:
+                if msg.type == "error" and "429" not in msg.text:
+                    buf.append(msg.text)
 
-                    def _on_response(res: Any, buf: list[str] = failed_reqs) -> None:
-                        nonlocal rate_limited
-                        if is_rate_limited_response(res.status, res.url):
-                            rate_limited = True
-                        elif res.status >= 400:
-                            buf.append(f"{res.status} {res.url}")
+            def _on_response(res: Any, buf: list[str] = failed_reqs) -> None:
+                nonlocal main_doc_rate_limited, subresource_rate_limited
+                if is_rate_limited_response(res.status, res.url):
+                    if _is_main_document_response(res, norm_page_url):
+                        main_doc_rate_limited = True
+                    else:
+                        subresource_rate_limited = True
+                elif res.status >= 400:
+                    buf.append(f"{res.status} {res.url}")
 
-                    page.on("console", _on_console)
-                    page.on("response", _on_response)
-                    page.goto(page_audit.url, wait_until="load", timeout=timeout_ms)
-                    page.wait_for_timeout(400)
+            pg.on("console", _on_console)
+            pg.on("response", _on_response)
+            nav_res = pg.goto(url, wait_until="load", timeout=timeout_ms)
+            if nav_res is not None and is_rate_limited_response(nav_res.status, nav_res.url):
+                main_doc_rate_limited = True
+            pg.wait_for_timeout(400)
+            if capture_metrics and not main_doc_rate_limited:
+                metrics = pg.evaluate(
+                    """() => ({
+                        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+                        hasMnav: !!document.querySelector('#mnav-auto'),
+                        lcp: window.__nauscopioCWV ? window.__nauscopioCWV.lcp : null,
+                        cls: window.__nauscopioCWV ? window.__nauscopioCWV.cls : 0
+                    })"""
+                )
+        except Exception as err:
+            exc = err
+        finally:
+            _safe_close(pg)
+        return {
+            "console_errs": console_errs,
+            "failed_reqs": failed_reqs,
+            "main_doc_rate_limited": main_doc_rate_limited,
+            "subresource_rate_limited": subresource_rate_limited,
+            "metrics": metrics,
+            "exc": exc,
+        }
 
-                    mpage = ctx_mob.new_page()
-                    mpage.on("response", _on_response)
-                    mpage.goto(page_audit.url, wait_until="load", timeout=timeout_ms)
-                    mpage.wait_for_timeout(400)
-                    metrics = mpage.evaluate(
-                        """() => ({
-                            overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-                            hasMnav: !!document.querySelector('#mnav-auto'),
-                            lcp: window.__nauscopioCWV ? window.__nauscopioCWV.lcp : null,
-                            cls: window.__nauscopioCWV ? window.__nauscopioCWV.cls : 0
-                        })"""
+    try:
+        with sync_playwright() as p:
+            browser = None
+            ctx_desk = None
+            ctx_mob = None
+            try:
+                browser = p.chromium.launch(headless=True)
+                ctx_desk = browser.new_context(viewport={"width": 1280, "height": 900})
+                ctx_mob = browser.new_context(viewport={"width": 375, "height": 812})
+                ctx_mob.add_init_script(CWV_INIT_SCRIPT)
+                ok_pages = [pa for pa in pages if pa.status_code == 200]
+                total = len(ok_pages)
+                for idx, page_audit in enumerate(ok_pages, start=1):
+                    norm_page_url = normalize_url(page_audit.url)
+                    desk = _run_viewport(ctx_desk, page_audit.url, norm_page_url, capture_metrics=False)
+                    mob = _run_viewport(ctx_mob, page_audit.url, norm_page_url, capture_metrics=True)
+
+                    valid_console: list[str] = []
+                    valid_failed: list[str] = []
+                    instrumental_excs: list[Exception] = []
+                    any_doc_rl = desk["main_doc_rate_limited"] or mob["main_doc_rate_limited"]
+                    any_sub_rl = False
+
+                    for win in (desk, mob):
+                        if win["main_doc_rate_limited"]:
+                            continue
+                        valid_console.extend(win["console_errs"])
+                        valid_failed.extend(win["failed_reqs"])
+                        if win["subresource_rate_limited"]:
+                            any_sub_rl = True
+                        if win["exc"] is not None:
+                            instrumental_excs.append(win["exc"])
+
+                    mob_valid_metrics = (
+                        not mob["main_doc_rate_limited"] and mob["exc"] is None and mob["metrics"] is not None
                     )
-                except Exception as exc:
-                    page_audit.findings.append(
-                        Finding(
-                            rule_id="COD-08",
-                            severity="P1",
-                            kind="defecto probado",
-                            url=page_audit.url,
-                            message="Error al cargar página en navegador Playwright",
-                            evidence=str(exc)[:200],
+                    if any_doc_rl and not valid_console and not valid_failed and not mob_valid_metrics:
+                        rate_limited_pages += 1
+                        page_audit.browser = {"rate_limited": True}
+                        if delay_sec > 0 and idx < total:
+                            time.sleep(delay_sec)
+                        continue
+
+                    _emit_observed_errors(page_audit, valid_console, valid_failed)
+
+                    if instrumental_excs:
+                        error_pages += 1
+                        first_err = str(instrumental_excs[0])[:200]
+                        page_audit.findings.append(
+                            Finding(
+                                rule_id="COD-08",
+                                severity="P2",
+                                kind="pendiente",
+                                url=page_audit.url,
+                                message="Comprobación de navegador incompleta (error instrumental Playwright)",
+                                evidence=first_err,
+                            )
                         )
-                    )
-                    page_audit.browser = {"error": str(exc)[:200]}
-                    continue
-                finally:
-                    if page is not None:
-                        page.close()
-                    if mpage is not None:
-                        mpage.close()
 
-                checked += 1
-                overflow = bool(metrics.get("overflow"))
-                has_mnav = bool(metrics.get("hasMnav"))
-                lcp_ms = round(float(metrics["lcp"]), 1) if metrics.get("lcp") is not None else None
-                cls_val = round(float(metrics.get("cls") or 0.0), 4)
+                    if any_doc_rl or any_sub_rl:
+                        rate_limited_pages += 1
 
-                console_errors_total += len(console_errs)
-                failed_requests_total += len(failed_reqs)
-                if lcp_ms is not None:
-                    lcp_values.append(lcp_ms)
-                cls_values.append(cls_val)
+                    if mob_valid_metrics:
+                        checked += 1
+                        metrics = mob["metrics"]
+                        overflow = bool(metrics.get("overflow"))
+                        has_mnav = bool(metrics.get("hasMnav"))
+                        lcp_ms = round(float(metrics["lcp"]), 1) if metrics.get("lcp") is not None else None
+                        cls_val = round(float(metrics.get("cls") or 0.0), 4)
 
-                if overflow:
-                    mobile_overflows += 1
-                    page_audit.findings.append(
-                        Finding(
-                            rule_id="COD-08",
-                            severity="P2",
-                            kind="defecto probado",
-                            url=page_audit.url,
-                            message="Desbordamiento horizontal en móvil (375x812)",
-                        )
-                    )
-                if console_errs:
-                    page_audit.findings.append(
-                        Finding(
-                            rule_id="COD-08",
-                            severity="P1",
-                            kind="defecto probado",
-                            url=page_audit.url,
-                            message=f"Errores de consola JS en navegador ({len(console_errs)})",
-                            evidence="; ".join(console_errs[:3]),
-                        )
-                    )
-                if failed_reqs:
-                    page_audit.findings.append(
-                        Finding(
-                            rule_id="COD-08",
-                            severity="P1",
-                            kind="defecto probado",
-                            url=page_audit.url,
-                            message=f"Peticiones fallidas >=400 en navegador ({len(failed_reqs)})",
-                            evidence="; ".join(failed_reqs[:3]),
-                        )
-                    )
-                if cls_val > 0.1:
-                    page_audit.findings.append(
-                        Finding(
-                            rule_id="COD-08",
-                            severity="P2",
-                            kind="riesgo",
-                            url=page_audit.url,
-                            message=f"CLS de laboratorio en móvil > 0.1 ({cls_val})",
-                        )
-                    )
-                if lcp_ms is not None and lcp_ms > 2500:
-                    page_audit.findings.append(
-                        Finding(
-                            rule_id="COD-08",
-                            severity="P3",
-                            kind="mejora",
-                            url=page_audit.url,
-                            message=f"LCP de laboratorio en móvil > 2500 ms ({lcp_ms} ms)",
-                        )
-                    )
+                        if lcp_ms is not None:
+                            lcp_values.append(lcp_ms)
+                        cls_values.append(cls_val)
 
-                if rate_limited:
-                    rate_limited_pages += 1
-                    page_audit.browser = {"rate_limited": True}
+                        if overflow:
+                            mobile_overflows += 1
+                            page_audit.findings.append(
+                                Finding(
+                                    rule_id="COD-08",
+                                    severity="P2",
+                                    kind="defecto probado",
+                                    url=page_audit.url,
+                                    message="Desbordamiento horizontal en móvil (375x812)",
+                                )
+                            )
+                        if cls_val > 0.1:
+                            page_audit.findings.append(
+                                Finding(
+                                    rule_id="COD-08",
+                                    severity="P2",
+                                    kind="riesgo",
+                                    url=page_audit.url,
+                                    message=f"CLS de laboratorio en móvil > 0.1 ({cls_val})",
+                                )
+                            )
+                        if lcp_ms is not None and lcp_ms > 2500:
+                            page_audit.findings.append(
+                                Finding(
+                                    rule_id="COD-08",
+                                    severity="P3",
+                                    kind="mejora",
+                                    url=page_audit.url,
+                                    message=f"LCP de laboratorio en móvil > 2500 ms ({lcp_ms} ms)",
+                                )
+                            )
+                        page_audit.browser = {
+                            "console_errors": len(valid_console),
+                            "failed_requests": len(valid_failed),
+                            "mobile_overflow": overflow,
+                            "has_mnav_auto": has_mnav,
+                            "mobile_lcp_ms": lcp_ms,
+                            "mobile_cls": cls_val,
+                            **({"partial_rate_limited": True} if any_doc_rl else {}),
+                            **({"subresource_rate_limited": True} if any_sub_rl else {}),
+                            **({"error": str(instrumental_excs[0])[:200]} if instrumental_excs else {}),
+                        }
+                    else:
+                        page_audit.browser = {
+                            "console_errors": len(valid_console),
+                            "failed_requests": len(valid_failed),
+                            **({"partial_rate_limited": True} if any_doc_rl else {}),
+                            **({"subresource_rate_limited": True} if any_sub_rl else {}),
+                            **({"error": str(instrumental_excs[0])[:200]} if instrumental_excs else {}),
+                        }
+
+                    if idx % 10 == 0 or idx == total:
+                        print(f"[browser] {idx}/{total} páginas comprobadas", file=sys.stderr)
                     if delay_sec > 0 and idx < total:
                         time.sleep(delay_sec)
-                    continue
-
-                page_audit.browser = {
-                    "console_errors": len(console_errs),
-                    "failed_requests": len(failed_reqs),
-                    "mobile_overflow": overflow,
-                    "has_mnav_auto": has_mnav,
-                    "mobile_lcp_ms": lcp_ms,
-                    "mobile_cls": cls_val,
-                }
-                if idx % 10 == 0 or idx == total:
-                    print(f"[browser] {idx}/{total} páginas comprobadas", file=sys.stderr)
-                if delay_sec > 0 and idx < total:
-                    time.sleep(delay_sec)
-        finally:
-            ctx_desk.close()
-            ctx_mob.close()
-            browser.close()
+            finally:
+                _safe_close(ctx_desk)
+                _safe_close(ctx_mob)
+                _safe_close(browser)
+    except Exception as exc:
+        return PhaseResult(
+            phase="Navegador (Playwright 1280x900 / 375x812)",
+            status="SIN ACCESO",
+            detail=f"Error de infraestructura Playwright: {str(exc)[:200]}",
+        )
 
     lcp_max = f"{max(lcp_values):.0f} ms" if lcp_values else "ND"
     cls_max = f"{max(cls_values):.4f}" if cls_values else "ND"
-    phase_status = "SIN ACCESO" if rate_limited_pages > 0 else "VERIFICADO"
+    phase_status = "SIN ACCESO" if (rate_limited_pages > 0 or error_pages > 0) else "VERIFICADO"
     return PhaseResult(
         phase="Navegador (Playwright 1280x900 / 375x812)",
         status=phase_status,
         detail=(
-            f"Páginas={checked}, rate_limited={rate_limited_pages}, errores_consola={console_errors_total}, "
-            f"peticiones_fallidas={failed_requests_total}, overflows_movil={mobile_overflows}, "
-            f"LCP_max_lab={lcp_max}, CLS_max_lab={cls_max}"
+            f"Páginas={checked}, rate_limited={rate_limited_pages}, errores_instrumentales={error_pages}, "
+            f"errores_consola={console_errors_total}, peticiones_fallidas={failed_requests_total}, "
+            f"overflows_movil={mobile_overflows}, LCP_max_lab={lcp_max}, CLS_max_lab={cls_max}"
         ),
     )
 
@@ -1462,16 +1562,33 @@ def render_markdown_report(
         )
         for p in browser_pages:
             b = p.browser
-            if "error" in b:
+            if b.get("rate_limited"):
+                lines.append(f"| {p.url} | 429 | 429 | - | - | - | - |")
+                continue
+            has_valid_data = (
+                "mobile_overflow" in b
+                or bool(b.get("console_errors"))
+                or bool(b.get("failed_requests"))
+            )
+            if "error" in b and not has_valid_data:
                 lines.append(f"| {p.url} | ERR | ERR | - | - | - | - |")
                 continue
-            ov = "Sí" if b.get("mobile_overflow") else "No"
-            mnav = "Sí" if b.get("has_mnav_auto") else "No"
+            tags = []
+            if b.get("partial_rate_limited") or b.get("subresource_rate_limited"):
+                tags.append("429 parcial")
+            if "error" in b:
+                tags.append("ERR parcial")
+            url_cell = f"{p.url} ({', '.join(tags)})" if tags else p.url
+            console_str = str(b["console_errors"]) if "console_errors" in b else "ND"
+            failed_str = str(b["failed_requests"]) if "failed_requests" in b else "ND"
+            ov = ("Sí" if b["mobile_overflow"] else "No") if "mobile_overflow" in b else "ND"
+            mnav = ("Sí" if b["has_mnav_auto"] else "No") if "has_mnav_auto" in b else "ND"
             lcp = b.get("mobile_lcp_ms")
             lcp_str = f"{lcp:.0f}" if isinstance(lcp, (int, float)) else "ND"
-            cls_str = f"{b.get('mobile_cls', 0.0):.4f}"
+            cls = b.get("mobile_cls")
+            cls_str = f"{cls:.4f}" if isinstance(cls, (int, float)) else "ND"
             lines.append(
-                f"| {p.url} | {b.get('console_errors', 0)} | {b.get('failed_requests', 0)} | "
+                f"| {url_cell} | {console_str} | {failed_str} | "
                 f"{ov} | {mnav} | {lcp_str} | {cls_str} |"
             )
 

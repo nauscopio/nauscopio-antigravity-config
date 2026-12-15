@@ -104,9 +104,12 @@ def resolve(tree, value, trail=()):
 
 def normalized(value):
     # The fingerprints separately catch byte-level changes. Ignore whitespace
-    # around comma-separated values, but keep significant word boundaries.
+    # around comma-separated values, keep significant word boundaries, and
+    # preserve case inside CSS custom property names (--foo).
     value = re.sub(r"\s*!important\s*$", "", str(value)).strip()
-    return re.sub(r"\s*,\s*", ",", re.sub(r"\s+", " ", value)).lower()
+    compact = re.sub(r"\s*,\s*", ",", re.sub(r"\s+", " ", value))
+    parts = re.split(r"(--[A-Za-z0-9_-]+)", compact)
+    return "".join(part if part.startswith("--") else part.lower() for part in parts)
 
 
 def css_rules(css):
@@ -232,9 +235,13 @@ def check_tokens(document, tree, css):
         ("components.chart-technical.textColor", "colors.chart.text"),
         ("components.chart-technical.rounded", "rounded.chart"),
     ):
+        raw_alias = lookup(tree, path)
+        if raw_alias != f"{{{target}}}":
+            errors.append(f"{path}: expected alias '{{{target}}}'; got {raw_alias!r}")
         equal(path, token(path), token(target))
     for component in ("badge-dark", "badge-light"):
-        if token(f"components.{component}.typography") != token("typography.badge"):
+        raw_typo = lookup(tree, f"components.{component}.typography")
+        if raw_typo != "{typography.badge}" or token(f"components.{component}.typography") != token("typography.badge"):
             errors.append(f"components.{component}.typography: wrong typography mapping")
     for selector, prop, expected in (
         ("#p52-report .header", "background", "var(--p52-card)"),

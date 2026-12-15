@@ -169,6 +169,18 @@ class DesignTests(unittest.TestCase):
             self.change_document('bg: "#0f1115"', 'bg: "#000000"')
             self.assertEqual(design.main(args), 1)
 
+    def test_css_custom_property_case_sensitivity(self):
+        self.assertNotEqual(design.normalized("var(--P52-card)"), design.normalized("var(--p52-card)"))
+        self.assertEqual(design.normalized("RGBA(255, 255, 255, .72)"), design.normalized("rgba(255,255,255,.72)"))
+
+    def test_component_alias_rejects_same_value_other_token_or_literal(self):
+        # colors.print.card and colors.light.card both resolve to "#fff", but alias must target colors.light.card
+        self.change_document('backgroundColor: "{colors.light.card}"', 'backgroundColor: "{colors.print.card}"')
+        self.assert_discrepancy("components.header-light.backgroundColor")
+        # Direct literal "#fff" must also be rejected even though it resolves to the same value
+        self.change_document('backgroundColor: "{colors.print.card}"', 'backgroundColor: "#fff"')
+        self.assert_discrepancy("components.header-light.backgroundColor")
+
 
 if __name__ == "__main__":
     unittest.main()

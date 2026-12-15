@@ -71,6 +71,61 @@ class ConfigSyncTests(unittest.TestCase):
         self.assertIn("Archivo inventariado ausente o no regular: gone.py", errors)
         self.assertFalse(incomplete)
 
+    def test_public_rejects_link_to_gitignored_local_file(self):
+        repo = self.root / "public_ignored"
+        example = repo / "examples/nauscopio"
+        shutil.copytree(self.master, example)
+        profile = repo / "profiles/chatgpt"
+        profile.mkdir(parents=True)
+        shutil.copyfile(example / sync.R3, profile / "Directivas-portables-R5.md")
+        (repo / "secret.md").write_text("local only", encoding="utf-8")
+        (repo / "README.md").write_text(
+            "Ver [secreto](secret.md)\n\n"
+            "### Árbol completo de archivos\n<details>\n"
+            "\x60\x60\x60text\nrepo/\n└── README.md  # root\n\x60\x60\x60\n</details>", encoding="utf-8")
+        with patch.object(sync, "public_files", return_value={"README.md"}):
+            errors, incomplete = sync.check_public(repo)
+        self.assertIn("Enlace local fuera del inventario público: README.md", errors)
+        self.assertFalse(incomplete)
+
+    def test_public_handles_angle_brackets_titles_and_ignores_code_fences(self):
+        repo = self.root / "public_md"
+        example = repo / "examples/nauscopio"
+        shutil.copytree(self.master, example)
+        profile = repo / "profiles/chatgpt"
+        profile.mkdir(parents=True)
+        shutil.copyfile(example / sync.R3, profile / "Directivas-portables-R5.md")
+        (repo / "guia.md").write_text("# Guia\n", encoding="utf-8")
+        (repo / "README.md").write_text(
+            '[Guia](<guia.md>) y [Guia2](guia.md "Titulo")\n\n'
+            '````markdown\n```text\n[Ejemplo anidado](no-existe-1.md)\n```\n````\n\n'
+            '~~~\n[Ejemplo tilde](no-existe-2.md)\n~~~\n\n'
+            '```\n```\n\n'
+            "### Árbol completo de archivos\n<details>\n"
+            "\x60\x60\x60text\nrepo/\n├── README.md  # root\n"
+            "└── guia.md  # doc\n\x60\x60\x60\n</details>", encoding="utf-8")
+        with patch.object(sync, "public_files", return_value={"README.md", "guia.md"}):
+            errors, incomplete = sync.check_public(repo)
+        self.assertEqual(errors, [])
+        self.assertFalse(incomplete)
+
+    def test_public_detects_broken_angle_bracket_title_and_post_fence_links(self):
+        repo = self.root / "public_md_broken"
+        example = repo / "examples/nauscopio"
+        shutil.copytree(self.master, example)
+        profile = repo / "profiles/chatgpt"
+        profile.mkdir(parents=True)
+        shutil.copyfile(example / sync.R3, profile / "Directivas-portables-R5.md")
+        (repo / "README.md").write_text(
+            '````markdown\n```text\n[Dentro](ignorado.md)\n```\n````\n'
+            '[Roto1](<ausente1.md>) y [Roto2](ausente2.md "Titulo")\n\n'
+            "### Árbol completo de archivos\n<details>\n"
+            "\x60\x60\x60text\nrepo/\n└── README.md  # root\n\x60\x60\x60\n</details>", encoding="utf-8")
+        with patch.object(sync, "public_files", return_value={"README.md"}):
+            errors, incomplete = sync.check_public(repo)
+        self.assertEqual(errors.count("Enlace local sin destino: README.md"), 2)
+        self.assertFalse(incomplete)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -488,6 +488,420 @@ class AuditNauscopioTests(unittest.TestCase):
                         sitemap_urls=[p.url for p in catalogs + [report]])
         self.assertFalse(any("huérfana" in f.message for f in findings))
 
+    def test_void_tags_inside_filter_pills_do_not_leak_depth(self):
+        html = (
+            '<div class="na-filter-pills"><button>Todos (3)</button><br><img src="x.png" alt="i"></div>'
+            '<p>Texto fuera (99)</p>'
+        )
+        parser = aud.PageParser("https://nauscopio.blogspot.com/p/indice.html")
+        parser.feed(html)
+        self.assertEqual(parser._filter_pills_depth, 0)
+        self.assertEqual(parser.filter_pills_texts, ["Todos (3)"])
+
+    def test_browser_rate_limited_no_false_defects_and_renders_429(self):
+        import types
+
+        class FakeRes:
+            def __init__(self, status, url):
+                self.status = status
+                self.url = url
+
+        class FakePage:
+            def __init__(self, is_mobile=False):
+                self.handlers = {}
+                self.is_mobile = is_mobile
+
+            def on(self, event, fn):
+                self.handlers[event] = fn
+
+            def goto(self, url, **_):
+                if "response" in self.handlers:
+                    self.handlers["response"](FakeRes(429, url))
+
+            def wait_for_timeout(self, _):
+                pass
+
+            def evaluate(self, _):
+                return {"overflow": True, "hasMnav": False, "lcp": 4000, "cls": 0.5}
+
+            def close(self):
+                pass
+
+        class FakeCtx:
+            def __init__(self, is_mobile=False):
+                self.is_mobile = is_mobile
+
+            def add_init_script(self, _):
+                pass
+
+            def new_page(self):
+                return FakePage(self.is_mobile)
+
+            def close(self):
+                pass
+
+        class FakeBrowser:
+            def new_context(self, viewport=None):
+                return FakeCtx(is_mobile=(viewport or {}).get("width") == 375)
+
+            def close(self):
+                pass
+
+        class FakePlaywright:
+            def __enter__(self):
+                self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        fake_mod = types.ModuleType("playwright.sync_api")
+        fake_mod.sync_playwright = lambda: FakePlaywright()
+        fake_pkg = types.ModuleType("playwright")
+        fake_pkg.__spec__ = object()
+        fake_pkg.sync_api = fake_mod
+
+        pa = aud.PageAudit("https://nauscopio.blogspot.com/p/test-429.html", status_code=200)
+        with patch.dict("sys.modules", {"playwright": fake_pkg, "playwright.sync_api": fake_mod}):
+            phase = aud.run_browser_checks([pa], delay_sec=0)
+        self.assertEqual(phase.status, "SIN ACCESO")
+        self.assertEqual(pa.findings, [])
+        self.assertEqual(pa.browser, {"rate_limited": True})
+        md = aud.render_markdown_report([pa], [], [], [phase], "2026-12-15")
+        self.assertIn("| https://nauscopio.blogspot.com/p/test-429.html | 429 | 429 | - | - | - | - |", md)
+
+    def test_browser_mobile_console_errors_and_exception_phase_status(self):
+        import types
+
+        class FakeConsoleMsg:
+            type = "error"
+            text = "Mobile JS crash"
+
+        class FakePage:
+            def __init__(self, is_mobile=False, fail=False):
+                self.handlers = {}
+                self.is_mobile = is_mobile
+                self.fail = fail
+
+            def on(self, event, fn):
+                self.handlers[event] = fn
+
+            def goto(self, url, **_):
+                if self.fail:
+                    raise RuntimeError("Timeout 30000ms exceeded")
+                if self.is_mobile and "console" in self.handlers:
+                    self.handlers["console"](FakeConsoleMsg())
+
+            def wait_for_timeout(self, _):
+                pass
+
+            def evaluate(self, _):
+                return {"overflow": False, "hasMnav": True, "lcp": 500, "cls": 0.0}
+
+            def close(self):
+                pass
+
+        class FakeCtx:
+            def __init__(self, is_mobile=False, fail=False):
+                self.is_mobile = is_mobile
+                self.fail = fail
+
+            def add_init_script(self, _):
+                pass
+
+            def new_page(self):
+                return FakePage(self.is_mobile, self.fail)
+
+            def close(self):
+                pass
+
+        def run_with(fail=False):
+            class FakeBrowser:
+                def new_context(self, viewport=None):
+                    return FakeCtx(is_mobile=(viewport or {}).get("width") == 375, fail=fail)
+
+                def close(self):
+                    pass
+
+            class FakePlaywright:
+                def __enter__(self):
+                    self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+            fake_mod = types.ModuleType("playwright.sync_api")
+            fake_mod.sync_playwright = lambda: FakePlaywright()
+            fake_pkg = types.ModuleType("playwright")
+            fake_pkg.__spec__ = object()
+            fake_pkg.sync_api = fake_mod
+            pa = aud.PageAudit("https://nauscopio.blogspot.com/p/mob.html", status_code=200)
+            with patch.dict("sys.modules", {"playwright": fake_pkg, "playwright.sync_api": fake_mod}):
+                phase = aud.run_browser_checks([pa], delay_sec=0)
+            return pa, phase
+
+        pa_mob, phase_mob = run_with(fail=False)
+        self.assertEqual(phase_mob.status, "VERIFICADO")
+        self.assertTrue(any("Mobile JS crash" in f.evidence for f in pa_mob.findings))
+        self.assertEqual(aud.compute_exit_code(pa_mob.findings, [phase_mob]), 1)
+
+        pa_err, phase_err = run_with(fail=True)
+        self.assertEqual(phase_err.status, "SIN ACCESO")
+        self.assertTrue(any(f.kind == "pendiente" and "Playwright" in f.message for f in pa_err.findings))
+        self.assertFalse(any(f.kind == "defecto probado" for f in pa_err.findings))
+        self.assertEqual(aud.compute_exit_code(pa_err.findings, [phase_err]), 2)
+
+    def test_browser_429_then_mobile_timeout_and_subresource_429_preserves_404(self):
+        import types
+
+        class FakeRes:
+            def __init__(self, status, url, resource_type="document"):
+                self.status = status
+                self.url = url
+                self.request = types.SimpleNamespace(resource_type=resource_type)
+
+        def run_scenario(mode):
+            class FakePage:
+                def __init__(self, is_mobile=False):
+                    self.handlers = {}
+                    self.is_mobile = is_mobile
+
+                def on(self, event, fn):
+                    self.handlers[event] = fn
+
+                def goto(self, url, **_):
+                    if mode == "doc429_then_timeout":
+                        if not self.is_mobile:
+                            self.handlers["response"](FakeRes(429, url, "document"))
+                        else:
+                            raise RuntimeError("Timeout 30000ms exceeded")
+                    elif mode == "404_and_subresource429":
+                        if not self.is_mobile:
+                            self.handlers["response"](FakeRes(404, url + "?missing.js", "script"))
+                        else:
+                            self.handlers["response"](FakeRes(429, "https://cdn.example/other.png", "image"))
+
+                def wait_for_timeout(self, _):
+                    pass
+
+                def evaluate(self, _):
+                    return {"overflow": False, "hasMnav": True, "lcp": 400, "cls": 0.0}
+
+                def close(self):
+                    pass
+
+            class FakeCtx:
+                def __init__(self, is_mobile=False):
+                    self.is_mobile = is_mobile
+
+                def add_init_script(self, _):
+                    pass
+
+                def new_page(self):
+                    return FakePage(self.is_mobile)
+
+                def close(self):
+                    pass
+
+            class FakeBrowser:
+                def new_context(self, viewport=None):
+                    return FakeCtx(is_mobile=(viewport or {}).get("width") == 375)
+
+                def close(self):
+                    pass
+
+            class FakePlaywright:
+                def __enter__(self):
+                    if mode == "launch_fail":
+                        raise RuntimeError("Executable doesn't exist at chromium")
+                    self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+            fake_mod = types.ModuleType("playwright.sync_api")
+            fake_mod.sync_playwright = lambda: FakePlaywright()
+            fake_pkg = types.ModuleType("playwright")
+            fake_pkg.__spec__ = object()
+            fake_pkg.sync_api = fake_mod
+            pa = aud.PageAudit("https://nauscopio.blogspot.com/p/case.html", status_code=200)
+            with patch.dict("sys.modules", {"playwright": fake_pkg, "playwright.sync_api": fake_mod}):
+                phase = aud.run_browser_checks([pa], delay_sec=0)
+            return pa, phase
+
+        # Case A: 429 on main document followed by mobile timeout -> SIN ACCESO, 0 false defects, exit 2
+        pa_a, ph_a = run_scenario("doc429_then_timeout")
+        self.assertEqual(ph_a.status, "SIN ACCESO")
+        self.assertEqual(pa_a.findings, [])
+        self.assertEqual(pa_a.browser, {"rate_limited": True})
+        self.assertEqual(aud.compute_exit_code(pa_a.findings, [ph_a]), 2)
+
+        # Case C: 404 on own resource + 429 on subresource -> 404 preserved (exit 1) + incomplete coverage
+        pa_c, ph_c = run_scenario("404_and_subresource429")
+        self.assertEqual(ph_c.status, "SIN ACCESO")
+        self.assertTrue(any(f.kind == "defecto probado" and "404" in f.evidence for f in pa_c.findings))
+        self.assertTrue(pa_c.browser.get("subresource_rate_limited"))
+        self.assertEqual(aud.compute_exit_code(pa_c.findings, [ph_c]), 1)
+
+        # H-02: Playwright launch failure returns structured SIN ACCESO (exit 2) without crashing
+        pa_h2, ph_h2 = run_scenario("launch_fail")
+        self.assertEqual(ph_h2.status, "SIN ACCESO")
+        self.assertIn("Error de infraestructura Playwright", ph_h2.detail)
+        self.assertEqual(aud.compute_exit_code(pa_h2.findings, [ph_h2]), 2)
+
+    def test_browser_isolated_windows_cross_429_and_iframe_429(self):
+        import types
+
+        class FakeFrame:
+            def __init__(self, parent_frame=None):
+                self.parent_frame = parent_frame
+
+        class FakeReq:
+            def __init__(self, resource_type="document", is_nav=True, parent_frame=None):
+                self.resource_type = resource_type
+                self._is_nav = is_nav
+                self.frame = FakeFrame(parent_frame=parent_frame)
+
+            def is_navigation_request(self):
+                return self._is_nav
+
+        class FakeRes:
+            def __init__(self, status, url, resource_type="document", is_nav=True, parent_frame=None):
+                self.status = status
+                self.url = url
+                self.request = FakeReq(resource_type=resource_type, is_nav=is_nav, parent_frame=parent_frame)
+
+        def run_case(mode):
+            class FakePage:
+                def __init__(self, is_mobile=False):
+                    self.handlers = {}
+                    self.is_mobile = is_mobile
+
+                def on(self, event, fn):
+                    self.handlers[event] = fn
+
+                def goto(self, url, **_):
+                    if mode == "desk_404_mob_doc429":
+                        if not self.is_mobile:
+                            self.handlers["response"](FakeRes(404, url + "?own.css", "stylesheet", False))
+                            return FakeRes(200, url, "document", True)
+                        self.handlers["response"](FakeRes(429, url, "document", True))
+                        return FakeRes(429, url, "document", True)
+                    if mode == "desk_doc429_mob_404":
+                        if not self.is_mobile:
+                            self.handlers["response"](FakeRes(429, url, "document", True))
+                            return FakeRes(429, url, "document", True)
+                        self.handlers["response"](FakeRes(404, url + "?mob.js", "script", False))
+                        return FakeRes(200, url, "document", True)
+                    if mode == "iframe_429_only":
+                        if not self.is_mobile:
+                            self.handlers["response"](
+                                FakeRes(429, "https://embed.example/frame", "document", True, parent_frame=object())
+                            )
+                        return FakeRes(200, url, "document", True)
+                    if mode == "iframe_429_with_404":
+                        if not self.is_mobile:
+                            self.handlers["response"](FakeRes(404, url + "?own.js", "script", False))
+                            self.handlers["response"](
+                                FakeRes(429, "https://embed.example/frame", "document", True, parent_frame=object())
+                            )
+                        return FakeRes(200, url, "document", True)
+                    return FakeRes(200, url, "document", True)
+
+                def wait_for_timeout(self, _):
+                    pass
+
+                def evaluate(self, _):
+                    return {"overflow": False, "hasMnav": True, "lcp": 450, "cls": 0.0}
+
+                def close(self):
+                    pass
+
+            class FakeCtx:
+                def __init__(self, is_mobile=False):
+                    self.is_mobile = is_mobile
+
+                def add_init_script(self, _):
+                    pass
+
+                def new_page(self):
+                    return FakePage(self.is_mobile)
+
+                def close(self):
+                    pass
+
+            class FakeBrowser:
+                def new_context(self, viewport=None):
+                    return FakeCtx(is_mobile=(viewport or {}).get("width") == 375)
+
+                def close(self):
+                    pass
+
+            class FakePlaywright:
+                def __enter__(self):
+                    self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+            fake_mod = types.ModuleType("playwright.sync_api")
+            fake_mod.sync_playwright = lambda: FakePlaywright()
+            fake_pkg = types.ModuleType("playwright")
+            fake_pkg.__spec__ = object()
+            fake_pkg.sync_api = fake_mod
+            pa = aud.PageAudit("https://nauscopio.blogspot.com/p/cross.html", status_code=200)
+            with patch.dict("sys.modules", {"playwright": fake_pkg, "playwright.sync_api": fake_mod}):
+                phase = aud.run_browser_checks([pa], delay_sec=0)
+            return pa, phase
+
+        # 1. Desktop 404 + Mobile main-document 429 -> 404 preserved (exit 1), phase SIN ACCESO, Markdown uses ND & 429 parcial
+        pa1, ph1 = run_case("desk_404_mob_doc429")
+        self.assertEqual(ph1.status, "SIN ACCESO")
+        self.assertTrue(any(f.kind == "defecto probado" and "own.css" in f.evidence for f in pa1.findings))
+        self.assertEqual(aud.compute_exit_code(pa1.findings, [ph1]), 1)
+        md1 = aud.render_markdown_report([pa1], [], [], [ph1], "2026-12-15")
+        self.assertIn("| https://nauscopio.blogspot.com/p/cross.html (429 parcial) | 0 | 1 | ND | ND | ND | ND |", md1)
+
+        # 2. Reverse order: Desktop main-document 429 + Mobile 404 -> 404 & mobile metrics preserved (exit 1)
+        pa2, ph2 = run_case("desk_doc429_mob_404")
+        self.assertEqual(ph2.status, "SIN ACCESO")
+        self.assertTrue(any(f.kind == "defecto probado" and "mob.js" in f.evidence for f in pa2.findings))
+        self.assertEqual(aud.compute_exit_code(pa2.findings, [ph2]), 1)
+        md2 = aud.render_markdown_report([pa2], [], [], [ph2], "2026-12-15")
+        self.assertIn("| https://nauscopio.blogspot.com/p/cross.html (429 parcial) | 0 | 1 | No | Sí | 450 | 0.0000 |", md2)
+
+        # 3. Iframe 429 alone -> treated as subresource (not main doc), 0 defects, exit 2
+        pa3, ph3 = run_case("iframe_429_only")
+        self.assertEqual(ph3.status, "SIN ACCESO")
+        self.assertEqual(pa3.findings, [])
+        self.assertTrue(pa3.browser.get("subresource_rate_limited"))
+        self.assertFalse(pa3.browser.get("partial_rate_limited", False))
+        self.assertEqual(aud.compute_exit_code(pa3.findings, [ph3]), 2)
+
+        # 4. Iframe 429 + own 404 -> own 404 preserved (exit 1), subresource_rate_limited recorded
+        pa4, ph4 = run_case("iframe_429_with_404")
+        self.assertEqual(ph4.status, "SIN ACCESO")
+        self.assertTrue(any(f.kind == "defecto probado" and "own.js" in f.evidence for f in pa4.findings))
+        self.assertTrue(pa4.browser.get("subresource_rate_limited"))
+        self.assertEqual(aud.compute_exit_code(pa4.findings, [ph4]), 1)
+
+        # 5. Partial instrumental error with valid mobile metrics preserves metrics and flags ERR parcial
+        pa5 = aud.PageAudit("https://nauscopio.blogspot.com/p/partial-err.html", status_code=200)
+        pa5.browser = {
+            "console_errors": 0,
+            "failed_requests": 0,
+            "mobile_overflow": False,
+            "has_mnav_auto": True,
+            "mobile_lcp_ms": 520.0,
+            "mobile_cls": 0.0123,
+            "error": "Timeout on desktop",
+        }
+        md5 = aud.render_markdown_report([pa5], [], [], [ph1], "2026-12-15")
+        self.assertIn("| https://nauscopio.blogspot.com/p/partial-err.html (ERR parcial) | 0 | 0 | No | Sí | 520 | 0.0123 |", md5)
+
 
 if __name__ == "__main__":
     unittest.main()
