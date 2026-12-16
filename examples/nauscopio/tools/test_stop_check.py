@@ -82,6 +82,22 @@ class StopHookTests(unittest.TestCase):
         self.assertEqual(result["decision"], "continue")
         self.assertIn("Design verification failed or incomplete", result["reason"])
 
+    def test_config_rule_requires_actual_sync_checker(self):
+        self.put(".agents/rules/nauscopio-debug-mirrors.md", "# fixture")
+        self.put("tools/check_config_sync.py", "raise SystemExit(2)\n")
+        self.suite("check_config_sync")
+        result = self.hook()
+        self.assertEqual(result["decision"], "continue")
+        self.assertIn("Config sync verification failed or incomplete", result["reason"])
+
+    def test_config_rule_passes_when_sync_checker_passes(self):
+        self.put("AGENTS.md", "# fixture")
+        self.put("tools/check_config_sync.py", "raise SystemExit(0)\n")
+        self.suite("check_config_sync")
+        result = self.hook()
+        self.assertEqual(result["decision"], "stop")
+        self.assertEqual(result["status"], "verified")
+
 
 class EntornoWindows(unittest.TestCase):
     def test_entorno_despues_de_validar_js(self):

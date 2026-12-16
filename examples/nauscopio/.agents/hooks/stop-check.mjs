@@ -100,6 +100,15 @@ const touchedDesign = affectedPaths.some(
 const touchedHook = affectedPaths.some(
   (f) => f === ".agents/hooks/stop-check.mjs" || f === ".agents/hooks.json"
 );
+const touchedConfig = affectedPaths.some(
+  (f) => f === "AGENTS.md" ||
+    f === "tools/check_config_sync.py" ||
+    f === "tools/test_check_config_sync.py" ||
+    f === "docs/generar_portable.py" ||
+    (f.startsWith(".agents/rules/") && f.endsWith(".md")) ||
+    (f.startsWith(".agents/skills/") && f.endsWith(".md")) ||
+    /^NAUSCOPIO-Directivas-IA-[^/]+\.md$/.test(f)
+);
 const touchedJs = [...new Set(existingDestinations)].filter(
   (f) =>
     ((f.startsWith("assets/") && f.endsWith(".js")) || f === ".agents/hooks/stop-check.mjs") &&
@@ -116,9 +125,10 @@ const required = [
   [".agents/hooks/stop-check.mjs", "tools/test_stop_check.py"],
   ["tools/check_config_sync.py", "tools/test_check_config_sync.py"],
 ];
-if (touchedTools || touchedDesign || touchedHook) {
+if (touchedTools || touchedDesign || touchedHook || touchedConfig) {
   for (const [source, test] of required) {
     const relevant = source === "tools/check_design_tokens.py" ? touchedDesign :
+      source === "tools/check_config_sync.py" ? (touchedTools || touchedConfig) :
       source === ".agents/hooks/stop-check.mjs" ? (touchedHook || touchedTools) :
       touchedTools;
     if (!relevant) continue;
@@ -151,6 +161,19 @@ if (touchedDesign) {
     executed += 1;
     if (design.error || design.status !== 0) {
       failures.push("Design verification failed or incomplete (exit=" + (design.status ?? "err") + ")");
+    }
+  }
+}
+
+if (touchedConfig) {
+  const checker = "tools/check_config_sync.py";
+  if (!fs.existsSync(path.join(root, checker))) {
+    failures.push("Config sync checker unavailable.");
+  } else {
+    const cfg = spawnSync("python", ["-B", checker], { cwd: root, encoding: "utf8", timeout: 8000 });
+    executed += 1;
+    if (cfg.error || cfg.status !== 0) {
+      failures.push("Config sync verification failed or incomplete (exit=" + (cfg.status ?? "err") + ")");
     }
   }
 }
