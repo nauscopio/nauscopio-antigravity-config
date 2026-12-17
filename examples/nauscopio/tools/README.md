@@ -6,6 +6,23 @@ El auditor compara esquema, servidor y puerto efectivo antes de contrastar las p
 
 Python 3.10+; Node.js para sintaxis de JavaScript y las pruebas que lo requieren. Ejecutar desde la raíz de este proyecto de ejemplo (`examples/nauscopio/`). Los programas no publican ni modifican los candidatos.
 
+## Series territoriales del INE
+
+[`check_ine_series.py`](check_ine_series.py) aplica [REG-32 a REG-34](../docs/regresiones.md) al empleo y las horas de la Contabilidad Regional de España. Usa solo la biblioteca estándar de Python. Lee ficheros locales y devuelve un código de salida. No modifica datos ni requiere conexión.
+
+Guardar los CSV españoles del INE con separador de punto y coma y codificación UTF-8. Usar [82000, personas ocupadas](https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/82000.csv) y [82002, horas trabajadas](https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/82002.csv) de la misma revisión. Ambas magnitudes se expresan en miles. Desde la raíz del proyecto, con los ficheros en el directorio actual, ejecutar
+
+```powershell
+python -B tools/check_ine_series.py --empleo 82000.csv --horas 82002.csv --serie Contabilidad-regional-2000-2025.csv
+python -B -m unittest -v tools/test_check_ine_series.py
+```
+
+- **Antes de importar**, se puede omitir `--serie` para comprobar los dos originales. **Antes de entregar**, incluir el CSV del informe para detectar errores introducidos al extraer o transformar los datos. El CSV debe contener las columnas `Territorio`, `Año`, `Ocupación miles de personas` y `Horas en miles`. El programa no inspecciona el HTML ni el Excel. Verificar por separado la procedencia y la revisión de las descargas.
+- **Alcance predeterminado.** De 2000 a 2025, España, Cataluña, C. Valenciana, Madrid y País Vasco. Para acotarlo o ampliarlo, usar por ejemplo `--desde 2023 --hasta 2025 --territorio "10 Comunitat Valenciana"`. Repetir `--territorio` sustituye la selección predeterminada. Se exige el rótulo completo de la comunidad, con código y acentos. Se normalizan espacios, mayúsculas y composición Unicode. En la exportación, los cinco nombres breves anteriores y sus rótulos completos se reducen a la misma clave antes de buscar duplicados. Fuera de esos cinco territorios, usar también allí el rótulo del INE.
+- **Integridad y cobertura.** El lector comprueba esquema, formato, cifras ausentes y claves repetidas en todo el archivo antes de usar las series. La cobertura, los límites físicos y las comparaciones se aplican al territorio y los años solicitados. Nunca se sustituye una comunidad ausente por una provincia con el mismo código. Para Cataluña, Comunidad Valenciana y País Vasco se contrasta el empleo agregado con la suma de sus provincias. Se admite un máximo de 0,05 miles por cada sumando y por el total, debido al redondeo a una décima de millar.
+- **Horas por ocupado.** El cociente se calcula en los originales y en la exportación. De 500 a 3.000 horas anuales es un intervalo de revisión elegido para este control, sin carácter oficial. Puede ajustarse con `--min-horas` y `--max-horas`. Siempre se rechazan datos no positivos y cocientes superiores a las horas del año, incluidos los bisiestos.
+- **Salidas.** `0` indica que se ha comprobado el alcance solicitado sin incidencias. `1` señala datos inválidos, discrepancias o alertas que requieren revisión. `2` señala una comprobación incompleta o una invocación incorrecta. Detener la importación o la entrega con cualquier salida distinta de cero y revisar la causa. Conservar periodo, versión y huella de cada fuente junto al informe.
+
 ## Validador estático y pruebas
 
 ```bash

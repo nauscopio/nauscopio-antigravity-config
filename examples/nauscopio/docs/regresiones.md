@@ -47,3 +47,31 @@ Los siguientes casos derivan de la auditoría conversacional de V11.1. Se mantie
 | REG-29 | Motor maestro no cubría todos los candidatos imagesrcset; SVG omitía CDN/ARIA; JSON-LD escalar o lista raíz con elementos escalares, y atributos duplicados. | Motor y CoS detectan los casos, sin duplicar diagnósticos; conservar pruebas históricas de profundidad. |
 | REG-30 | Auditor aceptaba robots incompleto, fechas imposibles y cuerpo CDN no comprobado. | Pruebas offline de requisitos explícitos, fechas reales, tipo y huella esperados y cobertura de páginas solicitadas; no afirmar orfandad sin acceso a los índices/portadas configurados. |
 | REG-31 | Conservación básica no detectaba la reducción parcial de bloques JS/style. | Con --base --strict-base, detectar reducciones de recuento; conservar comportamiento por defecto y declarar consolidaciones legítimas. No equivale a identidad literal ni funcional. |
+
+## Regresiones reproducidas en informes estadísticos (16-12-2026)
+
+En una tabla con comunidades y provincias, seleccionar por el código numérico puede asignar el empleo de una provincia a una comunidad distinta.
+
+| ID | Incidencia documentada | Regla asociada | Control de regresión / criterio de aceptación |
+| :--- | :--- | :--- | :--- |
+| `REG-32` | Colisión de códigos territoriales en tablas estadísticas que mezclan distintos niveles administrativos (p. ej. `10 COMUNITAT VALENCIANA` frente a `10 Cáceres` en la tabla INE `82000`). | `CNT-02`, `CNT-03` | Identificar cada unidad territorial mediante **código y denominación completa** (y nivel administrativo cuando exista), nunca por prefijo numérico ni coincidencia parcial. |
+| `REG-33` | Filas duplicadas o claves ambiguas en descargas oficiales pasan desapercibidas al importar y sobrescriben o desplazan series completas. | `CNT-02`, `CNT-03` | Ejecutar **detección de duplicados** por clave territorial + periodo + variable antes de importar o agregar datos, bloqueando el proceso ante cualquier clave repetida o ambigua. |
+| `REG-34` | Errores de escala o de asignación territorial no saltan en comprobaciones aisladas de una sola serie. | `CNT-02`, `CNT-03`, `GOV-05` | Añadir **comprobaciones de coherencia física y económica** entre series relacionadas (p. ej. horas anuales por ocupado en rango plausible, suma de provincias frente a comunidad autónoma o totales nacionales frente a suma de componentes) y conservar la verificación en el libro de cálculo (`.xlsx`). |
+
+**Prueba reproducible de REG-32 a REG-34.** [Comprobador de series del INE](../tools/check_ine_series.py) · [Uso y límites](../tools/README.md#series-territoriales-del-ine) · [Pruebas sin red](../tools/test_check_ine_series.py).
+
+Contrastar la exportación con los originales [82000](https://www.ine.es/jaxiT3/Tabla.htm?t=82000) y [82002](https://www.ine.es/jaxiT3/Tabla.htm?t=82002) de la misma edición. Si se usa la propia extracción para validar la hoja de cálculo, un error de selección puede pasar ambos controles. Invertir el orden de las filas debe conservar los resultados. Repetir una clave debe bloquear la carga incluso si el valor es idéntico.
+
+## REG-35 · Imagen social de los informes (16-12-2026)
+
+**Reglas asociadas.** `COD-03`, `COD-07C` y `COD-08`. Una copia de chat puede medir 1024 × 576 px aunque el original mida 1600 × 900 px. Ambas imágenes tienen formato 16:9.
+
+1. Antes de publicar, abrir el archivo final o extraerlo del ZIP. Comprobar **1600 × 900 px exactos**. Si se entregan ambas copias, verificar que coinciden. Al probar un generador, cotejar la URL y las dimensiones del mismo recurso en el HTML exportado y el JSON-LD cuando aparezca en ellos.
+2. Tras la publicación autorizada, revisar las etiquetas `og:image` y `twitter:image` de la página servida. Descargar y medir los recursos a los que apuntan. Si se declara el tamaño en Open Graph, comprobar también `og:image:width` y `og:image:height`. Registrar por separado la prueba local y la pública.
+3. Consultar las dimensiones en las propiedades del archivo o con un decodificador de imágenes. El tamaño mostrado por el navegador es orientativo. En una imagen social nueva o sustituida, aceptar solo 1600 × 900 px. Rechazar, por ejemplo, 1200 × 675 y 1024 × 576 px. Quedan fuera el logotipo genérico, las miniaturas y las imágenes antiguas que se conservan.
+
+**Prueba local opcional con Python y Pillow.** Sustituir `imagen.png` por la ruta del archivo. Si se decodifica correctamente, el comando muestra el ancho y la altura y devuelve 0 si coinciden o 1 si difieren. Si el archivo es ilegible o falta Pillow, queda pendiente comprobarlo por otro medio.
+
+```sh
+python -B -c "import sys; from PIL import Image; im = Image.open(sys.argv[1]); im.load(); print(im.size); sys.exit(int(im.size != (1600, 900)))" "imagen.png"
+```

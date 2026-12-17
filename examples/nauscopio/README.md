@@ -1,12 +1,13 @@
 # Nauscopio — recursos comunes del proyecto
 
-Edición pública del 12-12-2026 sobre la base saneada del día 11; actualización editorial documental del 14-12-2026. La configuración de Antigravity usa [AGENTS.md](AGENTS.md). Para ChatGPT y CoS, consultar los [perfiles específicos](../../profiles/README.md). Este directorio es un ejemplo de configuración, no un volcado del proyecto ni del sitio publicado.
+Edición pública del 12-12-2026 sobre la base saneada del día 11; actualización editorial documental del 14-12-2026. La configuración de Antigravity usa [AGENTS.md](AGENTS.md). Para ChatGPT, CoS y T3, consultar los [perfiles específicos](../../profiles/README.md). Este directorio es un ejemplo de configuración, no un volcado del proyecto ni del sitio publicado.
 
 ## Normativa, skills y herramientas
 
 - [GOV](.agents/rules/nauscopio-debug-mirrors.md), [COD](.agents/rules/nauscopio-audit-code.md), [CNT](.agents/rules/nauscopio-audit-content.md), [TRA](.agents/rules/nauscopio-translation.md), [OPS](.agents/rules/nauscopio-agent-orchestration.md). GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.7. Fuente normativa compartida; consulta los módulos completos aplicables.
 - [Portable R3](NAUSCOPIO-Directivas-IA-V11.2.3-R3.md) para entornos sin carpetas de reglas; idéntico al [portable R5](../../profiles/chatgpt/Directivas-portables-R5.md) de ChatGPT. El generador [generar_portable.py](docs/generar_portable.py) concatena los cinco cuerpos para R3; mantener el portable R5 como copia comprobada en futuras actualizaciones. No duplicar la carga.
 - [Edición editorial V1.2.0 (piloto)](.agents/skills/nauscopio-editorial/SKILL.md) y [correcciones de estilo](.agents/skills/nauscopio-editorial/correcciones-estilo.md); [frontend V1.2.0](.agents/skills/nauscopio-frontend-design/SKILL.md) y [DESIGN.md](DESIGN.md); [auditoría](.agents/skills/nauscopio-audit-report/SKILL.md), [traducción](.agents/skills/nauscopio-translate/SKILL.md) y [release](.agents/skills/nauscopio-release/SKILL.md).
+- [Experimentación controlada V0.1.1](.agents/skills/controlled-experiment/SKILL.md) y [plantilla de experimento](.agents/skills/controlled-experiment/references/plantilla-experimento.md).
 - [Regresiones](docs/regresiones.md), [plantilla de revisión](docs/plantilla-revision-arquitectura.md), [validadores y auditor](tools/README.md). Los historiales operativos, borradores y registros privados no se incluyen.
 - Gemini web: [perfil global R1](NAUSCOPIO-Gemini-Global-R1.txt) y [habilidad R2](NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt); el perfil ChatGPT R3 que se conserva es histórico, el vigente en esta edición pública es [R9](../../profiles/chatgpt/README.md).
 

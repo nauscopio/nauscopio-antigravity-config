@@ -1,0 +1,25 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Nauscopio · Pruebas de herramientas y series del INE",
+      "command": "python -B -m unittest -v tools/test_audit_nauscopio.py tools/test_validate_local.py tools/test_stop_check.py tools/test_check_config_sync.py tools/test_check_ine_series.py",
+      "icon": "test"
+    },
+    {
+      "name": "Nauscopio · Verificar reglas y portable",
+      "command": "python -B tools/check_config_sync.py",
+      "icon": "configure"
+    },
+    {
+      "name": "Nauscopio · Comprobar diseño (requiere cuatro activos)",
+      "command": "python -B tools/check_design_tokens.py",
+      "icon": "lint"
+    },
+    {
+      "name": "Nauscopio · Auditar Blogger (5 URL, con red)",
+      "command": "python -B -X utf8 tools/audit_nauscopio.py --limit 5",
+      "icon": "debug"
+    }
+  ]
+}

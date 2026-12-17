@@ -1,6 +1,6 @@
 # nauscopio-antigravity-config
 
-**Edición pública del 14 de diciembre de 2026 · núcleo vigente OPS V1.7; CoS V1.6-R7; Editorial V1.2.0 para uso piloto; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado); Evals V1.2 edición pública de referencia metodológica.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Edición pública del 17 de diciembre de 2026 · núcleo vigente OPS V1.7; CoS V1.6-R7; Editorial V1.2.0 para uso piloto; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado); Evals V1.2 edición pública de referencia metodológica.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
 
 Configuraciones públicas de **Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
@@ -27,6 +27,7 @@ nauscopio-antigravity-config/
 ├── profiles/
 │   ├── chatgpt/                    # Personal R2, proyecto R9, portable R5
 │   ├── chat-on-steroids/            # AGENTS R9, adaptador V1.6-R7 + 4 referencias, tools
+│   ├── t3/                         # Cuatro acciones de proyecto
 │   ├── codex/                      # R1.3 experimental, instantánea congelada
 │   └── codex-r1.4/                 # R1.4 experimental, OPS V1.7
 ├── llms.txt                        # Índice compacto para agentes
@@ -35,10 +36,10 @@ nauscopio-antigravity-config/
 
 ### Árbol completo de archivos
 
-Inventario de los **175 archivos** de la edición del 14-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
+Inventario de los **181 archivos** de la edición del 17-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
 
 <details>
-<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids, Codex y Evals V1.2 (175 archivos)</summary>
+<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids, Codex, T3 y Evals V1.2 (181 archivos)</summary>
 
 ```text
 nauscopio-antigravity-config/
@@ -100,6 +101,10 @@ nauscopio-antigravity-config/
 │       │   │   ├── nauscopio-debug-mirrors.md  # GOV V11.2.3: gobernanza y privacidad
 │       │   │   └── nauscopio-translation.md  # TRA V1.0.1: traducción y paridad
 │       │   └── skills/
+│       │       ├── controlled-experiment/
+│       │       │   ├── SKILL.md  # Experimentación controlada V0.1.1
+│       │       │   └── references/
+│       │       │       └── plantilla-experimento.md  # Registro de pruebas y resultados
 │       │       ├── nauscopio-audit-report/
 │       │       │   └── SKILL.md  # Auditoría técnica, científica y editorial
 │       │       ├── nauscopio-editorial/
@@ -121,12 +126,14 @@ nauscopio-antigravity-config/
 │           ├── audit_nauscopio.py  # Auditor HTTP, HTML, SEO y catálogos
 │           ├── check_config_sync.py  # Comprobador de portables, espejos e inventario público
 │           ├── check_design_tokens.py  # Verificador de tokens, huellas y espejos
+│           ├── check_ine_series.py  # Control de series del INE (REG-32 a REG-34)
 │           ├── mcp-assets-readonly.example.json  # Plantilla MCP filesystem 2.4.3, lectura confinada
 │           ├── README.md  # Guía de herramientas y límites de validación
 │           ├── requirements.txt  # Playwright 1.65.2, dependencia opcional
 │           ├── test_audit_nauscopio.py  # 23 pruebas offline del auditor
 │           ├── test_check_config_sync.py  # Regresiones del comprobador de sincronización
 │           ├── test_check_design_tokens.py  # 21 pruebas del verificador de diseño
+│           ├── test_check_ine_series.py  # Pruebas sin red de series del INE
 │           ├── test_stop_check.py  # Pruebas offline del hook Stop en proyectos ficticios
 │           ├── test_validate_local.py  # 33 pruebas unitarias del motor maestro
 │           └── validate_local.py  # Motor maestro HTML/XML/SVG, JS y cotejos
@@ -176,6 +183,9 @@ nauscopio-antigravity-config/
     │   ├── Instrucciones-personales-R2.txt  # Personalización general R2
     │   ├── Instrucciones-proyecto-R9.txt  # Proyecto Nauscopio V1.5/R9
     │   └── README.md  # Guía de uso del perfil ChatGPT
+    ├── t3/
+    │   ├── README.md  # Guía del perfil T3
+    │   └── t3.example.json  # Cuatro acciones de proyecto
     ├── codex/  # R1.3 experimental; instantánea congelada
     │   ├── .gitattributes  # Conservación de bytes y finales de línea de la instantánea
     │   ├── AGENTS.md  # Entrada original R3 de la candidata (OPS V1.6)
@@ -305,6 +315,7 @@ Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen]
 - **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
 - **ChatGPT:** [perfil personal R2, proyecto R9 y portable R5](profiles/chatgpt/README.md). El R3 anterior se conserva como referencia histórica.
 - **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R7](profiles/chat-on-steroids/README.md). Política de selección y cuota actualizada para la transición de Chat/Work; [validación pública y límites](profiles/VALIDACION.md).
+- [T3 Code](profiles/t3/README.md) ofrece cuatro acciones de ejemplo para el proyecto. Se excluyen el historial y los ajustes personales.
 - **Codex (experimental):** [Nauscopio-Codex R1.4](profiles/codex-r1.4/README.md), OPS V1.7, preflight de integridad, perfiles separados; APTO CON RESERVAS para publicación documental, NO APTO para activación general o delegación (OPS-17 pendiente). [R1.3 histórica](profiles/codex/README.md) conserva OPS V1.6 sin cambios; no mezclar perfiles.
 - **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluida la [edición editorial V1.2.0](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La skill editorial V1.2.0 mantiene bachillerato por defecto e incorpora ESO por petición expresa. Publicación documental para uso piloto, con reservas: sin prueba de carga automática ni superioridad pedagógica demostrada. Las copias de Codex R1.3/R1.4 conservan sus bytes originales. El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
 - [Mapa de perfiles](profiles/README.md) y [documentación oficial de Antigravity para agentes](https://antigravity.google/llms.txt).
