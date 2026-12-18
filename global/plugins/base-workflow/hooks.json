@@ -15,7 +15,7 @@
     ]
   },
   "team-inject-lessons": {
-    "enabled": true,
+    "enabled": false,
     "SessionStart": [
       {
         "type": "command",
@@ -25,7 +25,7 @@
     ]
   },
   "team-log-failures": {
-    "enabled": true,
+    "enabled": false,
     "PostToolUse": [
       {
         "matcher": "run_command",
