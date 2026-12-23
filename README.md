@@ -1,6 +1,12 @@
 # nauscopio-antigravity-config
 
-**Edición pública del 17 de diciembre de 2026 · núcleo vigente OPS V1.7; CoS V1.6-R7; Editorial V1.2.0 para uso piloto; Codex R1.4 experimental (R1.3 histórica, OPS V1.6 congelado); Evals V1.2 edición pública de referencia metodológica.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**V11.2.4 · Segunda revisión de la distribución (R2) · 23 de diciembre de 2026**
+
+La [comparación de traducciones](examples/nauscopio/docs/paridad-documental.md) permite revisar cantidades o ampliar la comprobación a estructura, versiones y fórmulas. El modo básico se conserva. La auditoría opcional con navegador utiliza Microsoft Edge estable con el aislamiento de Chromium solicitado explícitamente. Consulta las [pruebas y sus límites](profiles/VALIDACION.md).
+
+El núcleo de Antigravity, Gemini web, ChatGPT y Chat On Steroids reúne GOV, COD y CNT V11.2.4, TRA V1.0.2 y OPS V1.8. Las [directivas R3](examples/nauscopio/NAUSCOPIO-Directivas-IA-V11.2.4-R3.md) y [R5](profiles/chatgpt/Directivas-portables-R5.md) contienen el mismo texto. Usa una sola copia. Elige el [perfil](profiles/README.md) de tu plataforma para ver cómo aplicarlo.
+
+La revisión incorpora la detección de caracteres que Blogger puede transformar en scripts ([REG-36](examples/nauscopio/tools/README.md#reg-36-en-html)) y la comparación entre los archivos probados y el índice de Git. Se mantienen el piloto editorial V1.2.0, el adaptador CoS V1.6-R7 y las ediciones independientes de Codex y Evals.
 
 Configuraciones públicas de **Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
@@ -36,16 +42,16 @@ nauscopio-antigravity-config/
 
 ### Árbol completo de archivos
 
-Inventario de los **181 archivos** de la edición del 17-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
+Inventario de los **188 archivos** de la edición del 23-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
 
 <details>
-<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids, Codex, T3 y Evals V1.2 (181 archivos)</summary>
+<summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids, Codex, T3 y Evals V1.2 (188 archivos)</summary>
 
 ```text
 nauscopio-antigravity-config/
 ├── README.md  # Guía general, instalación e inventario completo
 ├── llms.txt  # Índice compacto para agentes de IA
-├── .gitattributes  # Finales de línea LF para Python, Markdown y TXT
+├── .gitattributes  # Finales LF para documentos, Python, Stop, REG-36 y Acorn
 ├── .gitignore  # Exclusión de archivos locales y temporales
 ├── global/  # Configuración global Antigravity
 │   ├── GEMINI.md  # Preferencias e invariantes globales de Antigravity
@@ -86,20 +92,22 @@ nauscopio-antigravity-config/
 │       ├── AGENTS.md  # Entrada ligera Antigravity R3
 │       ├── DESIGN.md  # Identidad visual V1.1.0
 │       ├── NAUSCOPIO-ChatGPT-Instrucciones-V11.2.3-R3.txt  # Perfil histórico ChatGPT R3; usar R9 actual
-│       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable R3, mismo cuerpo que R5
+│       ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable histórico de V11.2.3
+│       ├── NAUSCOPIO-Directivas-IA-V11.2.4-R3.md  # Portable vigente, idéntico al R5 de ChatGPT
 │       ├── NAUSCOPIO-Gemini-Global-R1.txt  # Instrucciones generales Gemini web R1
-│       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt  # Habilidad Nauscopio Gemini web R2
+│       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.3-R2.txt  # Habilidad histórica de Gemini web
+│       ├── NAUSCOPIO-Gemini-Instrucciones-V11.2.4-R2.txt  # Habilidad de Gemini web para V11.2.4
 │       ├── README.md  # Mapa común e inventario de activos públicos
 │       ├── .agents/
 │       │   ├── hooks.json  # Registro del hook Stop del proyecto
 │       │   ├── hooks/
 │       │   │   └── stop-check.mjs  # Comprobación de tests y sintaxis JS según cambios
 │       │   ├── rules/
-│       │   │   ├── nauscopio-agent-orchestration.md  # OPS V1.7: coordinación, pruebas y relevo
-│       │   │   ├── nauscopio-audit-code.md  # COD V11.2.3: código, SEO y accesibilidad
-│       │   │   ├── nauscopio-audit-content.md  # CNT V11.2.3: rigor y edición
-│       │   │   ├── nauscopio-debug-mirrors.md  # GOV V11.2.3: gobernanza y privacidad
-│       │   │   └── nauscopio-translation.md  # TRA V1.0.1: traducción y paridad
+│       │   │   ├── nauscopio-agent-orchestration.md  # OPS V1.8: coordinación, pruebas y relevo
+│       │   │   ├── nauscopio-audit-code.md  # COD V11.2.4: código, SEO y accesibilidad
+│       │   │   ├── nauscopio-audit-content.md  # CNT V11.2.4: rigor y edición
+│       │   │   ├── nauscopio-debug-mirrors.md  # GOV V11.2.4: gobernanza y privacidad
+│       │   │   └── nauscopio-translation.md  # TRA V1.0.2: traducción y paridad
 │       │   └── skills/
 │       │       ├── controlled-experiment/
 │       │       │   ├── SKILL.md  # Experimentación controlada V0.1.1
@@ -121,7 +129,8 @@ nauscopio-antigravity-config/
 │       ├── docs/
 │       │   ├── generar_portable.py  # Generación del portable R3 desde los cinco módulos
 │       │   ├── plantilla-revision-arquitectura.md  # Plantilla V1.0 de experimentos de arquitectura
-│       │   └── regresiones.md  # Registro de regresiones, incluido REG-25
+│       │   ├── paridad-documental.md  # Comparación opcional de traducciones
+│       │   └── regresiones.md  # Registro de regresiones, incluidos REG-25 y REG-36
 │       └── tools/
 │           ├── audit_nauscopio.py  # Auditor HTTP, HTML, SEO y catálogos
 │           ├── check_config_sync.py  # Comprobador de portables, espejos e inventario público
@@ -129,14 +138,20 @@ nauscopio-antigravity-config/
 │           ├── check_ine_series.py  # Control de series del INE (REG-32 a REG-34)
 │           ├── mcp-assets-readonly.example.json  # Plantilla MCP filesystem 2.4.3, lectura confinada
 │           ├── README.md  # Guía de herramientas y límites de validación
-│           ├── requirements.txt  # Playwright 1.65.2, dependencia opcional
-│           ├── test_audit_nauscopio.py  # 23 pruebas offline del auditor
+│           ├── reg36.mjs  # Análisis estático de cadenas JavaScript con Acorn
+│           ├── requirements.txt  # Playwright 1.66.1 y greenlet 3.5.6 para Edge estable
+│           ├── test_audit_nauscopio.py  # Pruebas sin red del auditor
+│           ├── test_blogger.py  # Casos de REG-36 en español e inglés
 │           ├── test_check_config_sync.py  # Regresiones del comprobador de sincronización
-│           ├── test_check_design_tokens.py  # 21 pruebas del verificador de diseño
+│           ├── test_check_design_tokens.py  # Pruebas del verificador de diseño
 │           ├── test_check_ine_series.py  # Pruebas sin red de series del INE
 │           ├── test_stop_check.py  # Pruebas offline del hook Stop en proyectos ficticios
-│           ├── test_validate_local.py  # 33 pruebas unitarias del motor maestro
-│           └── validate_local.py  # Motor maestro HTML/XML/SVG, JS y cotejos
+│           ├── test_validate_local.py  # Pruebas unitarias del motor maestro
+│           ├── validate_local.py  # Motor maestro HTML/XML/SVG, JS y cotejos
+│           └── vendor/
+│               └── acorn-8.19.2/
+│                   ├── acorn.mjs  # Analizador local de JavaScript
+│                   └── LICENSE  # Licencia MIT de Acorn
 ├── evals/  # Evals V1.2: edición pública de referencia metodológica (14 archivos)
 │   ├── MANIFEST.sha256  # Huellas SHA-256 de los 11 archivos congelados de la copia pública
 │   ├── README.md  # Alcance de reproducibilidad, límites, OPS-17 y huellas de resultados
@@ -176,7 +191,7 @@ nauscopio-antigravity-config/
     │   │               └── validacion-y-evidencias.md  # Comandos, estados y registro de pruebas
     │   └── tools/
     │       ├── README.md  # Guía del adaptador y origen del motor
-    │       ├── test_validate_local.py  # Pruebas CoS y batería del maestro (67 en total en esta revisión)
+    │       ├── test_validate_local.py  # Pruebas CoS y batería del maestro
     │       └── validate_local.py  # Lanzador CoS del motor compartido
     ├── chatgpt/  # Perfil ChatGPT
     │   ├── Directivas-portables-R5.md  # Portable R5, idéntico al R3 común
@@ -252,7 +267,7 @@ nauscopio-antigravity-config/
         ├── AGENTS.md  # Entrada ligera Codex R1.4
         ├── AGENTS.override.md  # Perfil generado con GOV íntegro y OPS V1.7
         ├── DESIGN.md  # Identidad visual y fuentes fijadas
-        ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable común OPS V1.7
+        ├── NAUSCOPIO-Directivas-IA-V11.2.3-R3.md  # Portable de Codex R1.4 con OPS V1.7
         ├── README.md  # Guía experimental, reproducción y límites
         ├── SHA256SUMS.txt  # Huellas públicas de distribución
         ├── VALIDACION.md  # Evidencias históricas y revisión de publicación
@@ -313,7 +328,7 @@ Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen]
 ## Elegir una configuración
 
 - **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
-- **ChatGPT:** [perfil personal R2, proyecto R9 y portable R5](profiles/chatgpt/README.md). El R3 anterior se conserva como referencia histórica.
+- **ChatGPT** utiliza [R2, R9 y el portable R5](profiles/chatgpt/README.md). La guía compacta de ChatGPT R3 es histórica. El portable de Antigravity R3 sigue vigente en V11.2.4.
 - **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R7](profiles/chat-on-steroids/README.md). Política de selección y cuota actualizada para la transición de Chat/Work; [validación pública y límites](profiles/VALIDACION.md).
 - [T3 Code](profiles/t3/README.md) ofrece cuatro acciones de ejemplo para el proyecto. Se excluyen el historial y los ajustes personales.
 - **Codex (experimental):** [Nauscopio-Codex R1.4](profiles/codex-r1.4/README.md), OPS V1.7, preflight de integridad, perfiles separados; APTO CON RESERVAS para publicación documental, NO APTO para activación general o delegación (OPS-17 pendiente). [R1.3 histórica](profiles/codex/README.md) conserva OPS V1.6 sin cambios; no mezclar perfiles.
@@ -336,15 +351,18 @@ Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Downl
 
 ## Verificación rápida tras descargar
 
-Requisitos: Python 3.10+ para validación ordinaria de HTML/XML/SVG, y **Node.js** para `--check-js`, los hooks y la batería completa de pruebas unitarias (`test_validate_local.py`).
+La batería sin red requiere Python 3.11 o posterior por el uso de `tomllib` en las pruebas de sincronización, además de Git y Node.js. Algunos bloques de JavaScript activan REG-36 incluso sin `--check-js`. Acorn viene incluido. No hace falta instalar paquetes de npm. Desde un ZIP se pueden ejecutar las pruebas unitarias, pero las comprobaciones del inventario y del índice requieren una copia de Git.
 
 ```bash
 # Desde la raíz del repositorio: validar el SVG incluido (salida 0)
 python -B examples/nauscopio/tools/validate_local.py global/plugins/base-workflow/assets/logo.svg
 
-# Desde examples/nauscopio/: ejecutar la batería unitaria autónoma del validador
+# Solo en un clon Git. Comprobar inventario, enlaces relativos y portables
+python -I -B examples/nauscopio/tools/check_config_sync.py --public . --index
+
+# Batería sin activos externos de diseño
 cd examples/nauscopio
-python -B -m unittest -v tools/test_validate_local.py tools/test_audit_nauscopio.py tools/test_stop_check.py tools/test_check_config_sync.py
+python -B -m unittest -b tools/test_validate_local.py tools/test_blogger.py tools/test_audit_nauscopio.py tools/test_check_ine_series.py tools/test_stop_check.py tools/test_check_config_sync.py
 ```
 
 Para CoS, desde la raíz del repositorio:
@@ -373,6 +391,7 @@ Códigos de salida: 0 sin defectos en los controles solicitados; 1 hallazgos o d
 
 ## Material de terceros
 
+[Acorn 8.19.2](examples/nauscopio/tools/vendor/acorn-8.19.2/LICENSE) se incluye con su licencia MIT. El [analizador REG-36](examples/nauscopio/tools/reg36.mjs) lo utiliza localmente. Consulta la [procedencia y las huellas](examples/nauscopio/tools/README.md#analizador-incluido).
 La skill Google Gemini se redistribuye con su [licencia Apache-2.0](global/skills/gemini-frontend-design/LICENSE) y [procedencia fijada por commit](global/skills/gemini-frontend-design/PROVENANCE.md). No se asigna automáticamente esa licencia al conjunto de archivos propios.
 
 ## Seguridad

@@ -1,9 +1,9 @@
 ---
 trigger: model_decision
-description: Reglas V11.2.3 para auditar, redactar, traducir y mantener rigor científico/audio, recálculo independiente, fuentes, privacidad, catálogos y paridad multilingüe semántica en Nauscopio.
+description: Reglas V11.2.4 para auditar, redactar, traducir y mantener rigor científico/audio, recálculo independiente, fuentes, privacidad, catálogos y paridad multilingüe semántica en Nauscopio.
 ---
 
-# Auditoría Científica, Técnica y Editorial — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
+# Auditoría Científica, Técnica y Editorial — Nauscopio (`nauscopio.blogspot.com`) V11.2.4
 
 > **Nota normativa:** Este documento se rige por la jerarquía, niveles (`[OBLIGATORIO]`, `[CONVENCIÓN]`, `[CONDICIONAL]`), estados de prueba, autorizaciones y escala `P0–P3` definidos en `nauscopio-debug-mirrors.md` (`GOV-01`–`GOV-10`).
 
@@ -27,6 +27,8 @@ description: Reglas V11.2.3 para auditar, redactar, traducir y mantener rigor ci
 `CONFIRMADO` (hecho respaldado por evidencia suficiente y verificable; una declaración oficial confirma que se publicó, no necesariamente la prestación declarada) · `OBSERVADO` (inspección directa) · `MEDIDO` (medición propia documentada) · `MEDIDO-EXT` (medición de tercero con instrumento/método/condiciones) · `REPORTADO-EXT` (declaración de fabricante o tercero sin verificación experimental o sin desglose completo) · `CALCULADO` (fórmula/entradas/unidades) · `SIMULADO` (modelo numérico/acústico con parámetros) · `PROBABLE` (inferencia consistente) · `HIPÓTESIS` (conjetura verificable) · `DEBATE` (posturas técnicas en conflicto) · `ND` (datos insuficientes).
 
 ## `CNT-03` Recálculo independiente y criterios por vertical `[OBLIGATORIO]`
+Para cualquier organismo, inspecciona esquema y muestra saneada. Ejecuta código para cifras y agregaciones. Comprueba clave completa, duplicados, ausencias, cobertura territorial y temporal, unidades, escalas, revisiones y provisionalidad. Contrasta series relacionadas según REG-32–34. Si una cifra clave procede de una secundaria porque no se pudo leer en la primaria, marca † y explica el motivo junto al dato.
+
 - **Regla transversal de recálculo:** recalcula **cada cifra derivada independientemente desde cero**, sin copiar el resultado del texto. Comprueba fórmula, entradas, hipótesis, unidades, redondeo y contraste; cuantifica cualquier discrepancia (especialmente márgenes en dB o tolerancias). Si faltan entradas suficientes, exige `ND`.
 - **Audio — Amplificadores:** audita potencia nominal vs limpia vs medida, `THD`/`THD+N`, impedancia de carga, banda, toma de medida, `Zout` y factor de amortiguamiento (`DF = Znom / Zout`), comportamiento ante carga reactiva, ruido de fondo, desempeño a baja potencia, dinámica y continuidad térmica/eléctrica. **Prohibido extrapolar potencia linealmente entre `4 / 6 / 8 Ω`**.
 - **Audio — Comparabilidad de medidas:** **prohibido comparar directamente cifras de `THD`, `THD+N`, potencia, `SNR` o factor de amortiguamiento (`DF`) cuando las condiciones de medida no sean equivalentes** (distinta carga, frecuencia, ancho de banda, ponderación o referencia de potencia). Se permiten comparaciones contextualizadas sin ranking engañoso, normalizaciones justificadas e interpolaciones dentro de curvas disponibles, indicando incertidumbre y etiqueta CALCULADO/SIMULADO cuando corresponda. No presentar estimaciones como mediciones ni extrapolar potencia linealmente.

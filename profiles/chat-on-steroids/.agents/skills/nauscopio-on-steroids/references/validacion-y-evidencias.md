@@ -14,6 +14,7 @@ En PowerShell, consultar `$LASTEXITCODE` después de cada orden. El segundo ejem
 
 - Usar `--pair` para cotejar identificadores, recuentos de SVG y bloques JSON-LD, fuentes de imágenes, idiomas y versiones declaradas. Revisar aparte la equivalencia de textos, cifras y gráficos según TRA-01 a TRA-06.
 - Usar `--base` con una edición anterior distinta y del mismo idioma. Revisar los identificadores perdidos, la desaparición total de scripts incrustados o bloques de estilo y los cambios o pérdidas del idioma. Comparar cada idioma con su propia base. Añadir --strict-base si se exige mantener el número de bloques JavaScript/estilo; revisar cualquier consolidación legítima. El recuento no acredita identidad literal ni comportamiento equivalente.
+- En el motor V11.2.4, REG-36 puede requerir Node.js incluso sin `--check-js`. Revisa los avisos, comprueba los escapes en la exportación y contrasta las cadenas de los scripts y el JSON-LD con los valores que muestra Blogger cuando la comprobación esté autorizada.
 - Usar `--check-js` para comprobar con Node.js la sintaxis del JavaScript incrustado. No se ejecuta el código del candidato ni se descargan recursos. Distinguir un error de sintaxis de la falta de Node y de un documento sin bloques aplicables.
 
 Registrar objeto, versión, archivos de entrada, comando, origen y SHA-256 del motor, salida, diagnósticos, código de salida real y límites. Omitir rutas privadas y datos sensibles al compartir las evidencias. Mantener el resultado original al clasificar las coincidencias documentales.

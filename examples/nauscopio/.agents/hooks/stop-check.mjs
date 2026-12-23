@@ -44,7 +44,7 @@ const relativeToWorkspace = (repoPath) => {
 
 const git = spawnSync(
   "git",
-  ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."],
+  ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "."],
   {
     cwd: root,
     encoding: "utf8",
@@ -89,7 +89,8 @@ if (affectedPaths.length === 0) {
 }
 
 const touchedTools = affectedPaths.some(
-  (f) => f.startsWith("tools/") && f.endsWith(".py")
+  (f) => (f.startsWith("tools/") && f.endsWith(".py")) ||
+    f === "tools/reg36.mjs" || f.startsWith("tools/vendor/acorn-")
 );
 const touchedDesign = affectedPaths.some(
   (f) => f === "DESIGN.md" || f === "tools/check_design_tokens.py" ||
@@ -100,11 +101,15 @@ const touchedDesign = affectedPaths.some(
 const touchedHook = affectedPaths.some(
   (f) => f === ".agents/hooks/stop-check.mjs" || f === ".agents/hooks.json"
 );
-const touchedConfig = affectedPaths.some(
-  (f) => f === "AGENTS.md" ||
-    f === "tools/check_config_sync.py" ||
+const agentsChanged = affectedPaths.includes("AGENTS.md");
+const proposalChanged = affectedPaths.includes("entrada-propuesta.md");
+const workshopChanged = proposalChanged || affectedPaths.some(
+  (f) => f === "entrada-original.md" || f.startsWith("referencias-codex/")
+);
+const touchedConfig = agentsChanged || workshopChanged || affectedPaths.some(
+  (f) => f === "tools/check_config_sync.py" ||
     f === "tools/test_check_config_sync.py" ||
-    f === "docs/generar_portable.py" ||
+    f === "docs/generar_portable.py" || f === "docs/regresiones.md" ||
     (f.startsWith(".agents/rules/") && f.endsWith(".md")) ||
     (f.startsWith(".agents/skills/") && f.endsWith(".md")) ||
     /^NAUSCOPIO-Directivas-IA-[^/]+\.md$/.test(f)
@@ -116,9 +121,12 @@ const touchedJs = [...new Set(existingDestinations)].filter(
 );
 
 const failures = [];
+let configNotice = "";
 let executed = 0;
 const suites = new Set();
 const required = [
+  ["tools/check_ine_series.py", "tools/test_check_ine_series.py"],
+  ["tools/validate_local.py", "tools/test_blogger.py"],
   ["tools/audit_nauscopio.py", "tools/test_audit_nauscopio.py"],
   ["tools/validate_local.py", "tools/test_validate_local.py"],
   ["tools/check_design_tokens.py", "tools/test_check_design_tokens.py"],
@@ -170,8 +178,24 @@ if (touchedConfig) {
   if (!fs.existsSync(path.join(root, checker))) {
     failures.push("Config sync checker unavailable.");
   } else {
-    const cfg = spawnSync("python", ["-B", checker], { cwd: root, encoding: "utf8", timeout: 8000 });
+    const workshop = workshopChanged || ["entrada-original.md", "referencias-codex"].some(
+      (name) => fs.existsSync(path.join(root, name))
+    );
+    const args = ["-B", checker];
+    if (workshop) args.push("--candidate");
+    if (proposalChanged) args.push("--integrity", "entrada-propuesta.md");
+    if (agentsChanged) args.push("--entry-only", "AGENTS.md");
+    const cfg = spawnSync("python", args, { cwd: root, encoding: "utf8", timeout: 8000 });
     executed += 1;
+    // Forward only known messages. Never expose raw subprocess output.
+    const notices = new Set();
+    for (const line of (cfg.stdout || "").split(/\r?\n/)) {
+      if (!line.startsWith("AVISO:")) continue;
+      notices.add(line === "AVISO: Stop deshabilitado en el descriptor archivado"
+        ? "Stop deshabilitado en el descriptor archivado."
+        : "Hay avisos adicionales. Revisar el comprobador de configuración local.");
+    }
+    if (notices.size) configNotice = " AVISO: " + [...notices].join(" ");
     if (cfg.error || cfg.status !== 0) {
       failures.push("Config sync verification failed or incomplete (exit=" + (cfg.status ?? "err") + ")");
     }
@@ -195,13 +219,13 @@ if (failures.length > 0) {
       status: "failed_or_incomplete",
       reason:
         "Checks failed after your edits. Fix the root cause (never weaken assertions) and re-run locally: " +
-        failures.join("; "),
+        failures.join("; ") + configNotice,
     })
   );
 } else {
   process.stdout.write(JSON.stringify({
     decision: "stop",
     status: executed ? "verified" : "not_applicable",
-    note: executed ? "Selected checks passed; this is not a publication approval." : "No applicable automated checks.",
+    note: executed ? "Selected checks passed; this is not a publication approval." + configNotice : "No applicable automated checks.",
   }));
 }

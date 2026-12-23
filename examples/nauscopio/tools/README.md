@@ -1,10 +1,10 @@
 # Herramientas comunes de Nauscopio — edición pública
 
-## Cambios del 12 de diciembre de 2026
+## Herramientas de V11.2.4
 
-El auditor compara esquema, servidor y puerto efectivo antes de contrastar las páginas del catálogo. La comprobación de entorno se ejecuta en test_stop_check.py. La pareja de prueba debe conservar las variables vacías de procesos posteriores. El auditor, el validador y el cierre mantienen sus códigos de salida.
+El núcleo comprueba series del INE, la integridad de la configuración, los scripts de Blogger y la conservación del contenido al comparar ediciones. Los ejemplos de validación funcionan sin red. El auditor HTTP es independiente.
 
-Python 3.10+; Node.js para sintaxis de JavaScript y las pruebas que lo requieren. Ejecutar desde la raíz de este proyecto de ejemplo (`examples/nauscopio/`). Los programas no publican ni modifican los candidatos.
+Ejecuta los comandos desde `examples/nauscopio/`. La batería local usa Python 3.11 o posterior, Node.js y Git. Al ejecutarla desde un ZIP necesitarás Git para las pruebas que crean repositorios temporales. Las comprobaciones del índice real requieren un clon.
 
 ## Series territoriales del INE
 
@@ -25,13 +25,39 @@ python -B -m unittest -v tools/test_check_ine_series.py
 
 ## Validador estático y pruebas
 
+Con `--pair`, añade `--pair-numbers` para comparar cantidades y unidades, o `--strict-pair` para revisar también la estructura, las versiones y las referencias. La [guía de paridad documental](../docs/paridad-documental.md) detalla ejemplos y límites. Estas opciones son voluntarias.
+
 ```bash
 python -B tools/validate_local.py informe.html --check-js
 python -B tools/validate_local.py informe-es.html --pair informe-en.html --base base-es.html --check-js
-python -B -m unittest -v tools/test_validate_local.py tools/test_audit_nauscopio.py tools/test_stop_check.py tools/test_check_config_sync.py
+python -B -m unittest -b tools/test_validate_local.py tools/test_blogger.py tools/test_audit_nauscopio.py tools/test_check_ine_series.py tools/test_stop_check.py tools/test_check_config_sync.py
 ```
 
 Usar rutas reales en los ejemplos. Comprueba HTML/XML/SVG, anclas, metadatos, reglas de privacidad y sintaxis según el alcance. `--pair` y `--base` no sustituyen la comprobación científica/semántica ni el navegador. Salidas: 0 sin hallazgos; 1 hallazgos; 2 prueba incompleta según diagnóstico. No dar por ejecutado el JavaScript del candidato. Las comprobaciones de privacidad incluyen entidades HTML/XML, codificaciones XML admitidas, rutas Windows fuera de Users, UNC y file:; no garantizan la ausencia universal de datos privados. En XML se comprueba la primera línea decodificada: esto no acredita que Blogger acepte esa codificación. Para conservación sin consolidación de bloques, añadir --strict-base a --base: exige que no disminuya su número, sin acreditar identidad literal ni equivalencia funcional.
+
+## REG-36 en HTML
+
+El validador envía a Node por entrada estándar los bloques JS internos que contienen uno de los símbolos, una entidad buscada o una barra inversa. Se abre un proceso de REG-36 por documento que requiera este análisis. Acorn analiza cada bloque por separado según su tipo, script clásico o módulo. El analizador devuelve códigos de estado. No ejecuta el código examinado, resuelve importaciones ni descarga scripts externos. La opción `--check-js` mantiene la comprobación adicional de sintaxis en Node para todos los bloques JS internos.
+
+Para comparar una edición con su base, `--base` reutiliza los metadatos obtenidos al validar el HTML principal. Esto también se aplica con `--pair` y `--strict-base`. Si el HTML principal es ilegible, el validador indica que el cotejo quedó incompleto. Si la base apunta al propio archivo, conserva el error de ruta incluso cuando falla la lectura. La comprobación de sintaxis con `--check-js` es independiente de REG-36.
+
+Si interesa la sintaxis o los avisos de la edición anterior, validarla también como archivo principal con `--check-js`. Usarla como `--base` no cubre por sí sola esas dos comprobaciones.
+
+- **Error** si una cadena o un fragmento fijo de una plantilla ordinaria contiene € o ’ sin proteger, una entidad vulnerable o un escape que queda literal tras interpretar la cadena. Los escapes correctos `\u20AC` y `\u2019` se aceptan. El JSON-LD continúa analizándose en Python.
+- **Aviso** si la coincidencia solo afecta a un comentario, una expresión regular o el texto de una plantilla etiquetada. Las expresiones internas de una plantilla se inspeccionan por separado. Un error confirmado en el mismo bloque tiene prioridad.
+- **SIN ACCESO** si el bloque relevante no se puede analizar, falta Node o falla la comprobación del analizador. La salida es 2 salvo que exista además un defecto demostrado, que da 1. Los avisos solos dan 0.
+
+Los diagnósticos señalan la línea inicial del bloque. El análisis estático no calcula concatenaciones ni ejecuta funciones de plantilla. Confirmar los valores mostrados, las descripciones SVG y el JSON-LD tras exportar según COD-08. Las pruebas que ejecutan JS usan únicamente ejemplos sintéticos propios.
+
+### Analizador incluido
+
+Se incluye [Acorn 8.19.2](https://www.npmjs.com/package/acorn/v/8.19.2) para uso local en `tools/reg36.mjs`, con su [licencia MIT](vendor/acorn-8.19.2/LICENSE). No se instala con npm ni se incorpora a los activos de Blogger. Conservar estos archivos junto a `validate_local.py`. El selector Stop incluye los cambios aislados del analizador y de su copia de Acorn.
+
+- [Paquete de origen](https://registry.npmjs.org/acorn/-/acorn-8.19.2.tgz) con integridad `sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==`.
+- `package/dist/acorn.mjs` se copia sin cambios en `tools/vendor/acorn-8.19.2/acorn.mjs`. Antes de invocar Node se comprueba su SHA-256 `7ae995d30aa3613cc5a97642bd65b6fe9416aca8c1f4d2f66bd73b1376360040`.
+- `package/LICENSE` se conserva en el mismo directorio. La prueba de distribución verifica su SHA-256 `76a876cf886ff9be2a8b5e2e86514fed06223c8c9f0c1e9ee9606e93841e00b7`.
+
+Para repetir las comprobaciones dirigidas desde la raíz del proyecto, ejecutar `python -B -m unittest tools.test_blogger tools.test_validate_local tools.test_check_config_sync tools.test_stop_check`. Las combinaciones de casos se agrupan en métodos de unittest. No se suman al número de pruebas de la batería.
 
 ## Auditor HTTP/HTML/SEO
 
@@ -41,7 +67,7 @@ python -B tools/audit_nauscopio.py --out tools/informe-auditoria.md
 python -B tools/audit_nauscopio.py --verify-sha 363a1c8452e057bc29d7b0c9ec3c0c9426424ca4 --verify-asset report-core.min.css --verify-digest v7.9/report-core.min.css=1e24b40995661ff9d61a22a75f2e7ee78160137e593cbc74b733b08b935d64ef
 ```
 
-Las órdenes de auditoría acceden al sitio público; no confundir resultados actuales con el inventario histórico ni inferir la indexación a partir de HTTP 200. La opción `--browser` requiere Playwright y Chromium ya instalados y autorizados; [requirements.txt](requirements.txt) identifica la dependencia opcional. Los tests del auditor son sin red. Salidas: 0 sin defectos en los controles exigidos; 1 defectos; 2 comprobación esencial incompleta. Si hay defectos y pruebas incompletas, prevalece 1. La fase de navegador omitida es opcional; al solicitarla, pasa a ser esencial. El dictamen y la salida no acreditan las fases no ejecutadas. En una auditoría completa, el control de páginas huérfanas exige acceso HTTP 200 a todos los índices y portadas configurados; si faltan, se registra comprobación esencial incompleta. El control de CDN exige los bytes y tipo esperados, no solo HTTP 200: aporta SHA-256 por ruta relativa mediante --verify-digest y delimita las páginas requeridas con --verify-page URL (repetible). Sin una huella esperada, la comprobación de integridad queda incompleta. No ejecutar contra terceros sin alcance autorizado.
+Las órdenes de auditoría acceden al sitio público; no confundir resultados actuales con el inventario histórico ni inferir la indexación a partir de HTTP 200. Para `--browser` se requiere Microsoft Edge estable y un entorno virtual con las versiones de Playwright y greenlet fijadas en [requirements.txt](requirements.txt). El auditor solicita `channel="msedge"` y `chromium_sandbox=True`. Verifica los módulos y el navegador antes de usarlo. La auditoría básica no necesita estos paquetes. Los tests del auditor son sin red. Salidas: 0 sin defectos en los controles exigidos; 1 defectos; 2 comprobación esencial incompleta. Si hay defectos y pruebas incompletas, prevalece 1. La fase de navegador omitida es opcional; al solicitarla, pasa a ser esencial. El dictamen y la salida no acreditan las fases no ejecutadas. En una auditoría completa, el control de páginas huérfanas exige acceso HTTP 200 a todos los índices y portadas configurados; si faltan, se registra comprobación esencial incompleta. El control de CDN exige los bytes y tipo esperados, no solo HTTP 200: aporta SHA-256 por ruta relativa mediante --verify-digest y delimita las páginas requeridas con --verify-page URL (repetible). Sin una huella esperada, la comprobación de integridad queda incompleta. No ejecutar contra terceros sin alcance autorizado.
 
 ## Verificador de diseño
 
@@ -55,5 +81,23 @@ La [skill de release](../.agents/skills/nauscopio-release/SKILL.md) y [REG](../d
 
 ## Sincronización de configuraciones
 
-Desde esta raíz, python -B tools/check_config_sync.py comprueba que el portable R3 reproduce los cinco módulos; añadir --mirror RUTA_COS para cotejar los 19 archivos compartidos y el portable R5. Añadir --public RUTA_REPO para validar el inventario del README y sus enlaces relativos, y la paridad de portables en la edición pública. No escribe, publica ni regenera archivos. Las diferencias específicas de plataforma quedan fuera del cotejo byte a byte; los manifiestos históricos no se rebaselinan.
-El hook Stop incorpora las baterías de diseño, sincronización y sus propias regresiones cuando procede. Una parada por límite, ausencia de herramientas o error no acredita aceptación. El código de prueba opera sobre temporales.
+Desde `examples/nauscopio/` se puede comparar el portable con el cuerpo completo de los cinco módulos sin conexión ni acceso a Git.
+
+```bash
+python -I -B tools/check_config_sync.py
+```
+
+En un clon de la distribución, ejecuta también estos controles.
+
+```bash
+python -I -B tools/check_config_sync.py --integrity
+python -I -B tools/check_config_sync.py --index --public ../..
+```
+
+- `--integrity` comprueba la entrada, las versiones y el seguimiento de las dependencias en Git.
+- `--index` añade la comparación del contenido de la selección técnica con el índice, incluida la normalización de finales de línea de Git. No modifica el índice.
+- `--public` contrasta el inventario del README con los archivos del repositorio y comprueba los destinos locales de la documentación. Exige que R3 y R5 sean idénticos y que el R3 coincida con el maestro. Para comparar con otro maestro, indica su raíz mediante `--master RUTA`.
+- `--mirror` se utiliza entre dos instalaciones ensambladas con los archivos comunes y el R5. La carpeta `profiles/chat-on-steroids/` contiene únicamente el adaptador y los recursos propios del perfil.
+- El modo `--candidate` se reserva para el taller de mantenimiento. El control de Git de esta distribución utiliza `AGENTS.md`.
+
+El selector Stop incluye pruebas de diseño, sincronización y regresiones según los archivos afectados. Las pruebas unitarias utilizan repositorios temporales. Su resultado no acredita que el cliente tenga activo el selector.

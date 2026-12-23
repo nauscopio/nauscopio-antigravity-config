@@ -1304,7 +1304,7 @@ def run_browser_checks(
             ctx_desk = None
             ctx_mob = None
             try:
-                browser = p.chromium.launch(headless=True)
+                browser = p.chromium.launch(channel="msedge", headless=True, chromium_sandbox=True)
                 ctx_desk = browser.new_context(viewport={"width": 1280, "height": 900})
                 ctx_mob = browser.new_context(viewport={"width": 375, "height": 812})
                 ctx_mob.add_init_script(CWV_INIT_SCRIPT)

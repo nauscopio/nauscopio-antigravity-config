@@ -4,6 +4,7 @@ No automatic copying or rewriting. Explicitly supply the roots to compare.
 Exit 0: requested checks passed, 1: mismatch, 2: incomplete.
 """
 import argparse
+from functools import cache
 from pathlib import Path
 import re
 import subprocess
@@ -32,8 +33,17 @@ SKILLS = (
 MIRRORS = RULES + tuple(".agents/skills/" + name for name in SKILLS) + (
     "DESIGN.md", "docs/regresiones.md", "docs/plantilla-revision-arquitectura.md",
 )
-R3 = "NAUSCOPIO-Directivas-IA-V11.2.3-R3.md"
-R5 = "NAUSCOPIO-Directivas-IA-V11.2.3-R5.md"
+VERSION = "V11.2.4"
+TRA, OPS, EDITION = "V1.0.2", "V1.8", "21-12-2026"
+HEADER = (
+    f"# NAUSCOPIO — Directivas IA {VERSION} · OPS {OPS} · {EDITION}\n\n"
+    f"Fuente maestra: cinco módulos (GOV/COD/CNT {VERSION}, TRA {TRA} y OPS {OPS}) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.\n\n"
+)
+R3 = f"NAUSCOPIO-Directivas-IA-{VERSION}-R3.md"
+R5 = f"NAUSCOPIO-Directivas-IA-{VERSION}-R5.md"
+REQUIRED = {R3, "tools/check_ine_series.py", "tools/test_check_ine_series.py",
+            "tools/reg36.mjs", "tools/test_blogger.py", "tools/validate_local.py",
+            "tools/vendor/acorn-8.19.2/acorn.mjs", "tools/vendor/acorn-8.19.2/LICENSE"}
 
 
 def read_text(path):
@@ -45,16 +55,113 @@ def module_body(text):
     return text.strip()
 
 
-def check_portable(root, portable):
+def check_gov(source):
+    head, end, _ = source.partition("\n---\n")
+    triggers = re.findall(r"""^(?:trigger|'trigger'|"trigger")[ \t]*:[ \t]*(.*)$""", head, re.M)
+    if not end or not head.startswith("---\n") or triggers != ["always_on"]:
+        return [f"{RULES[0]}: se esperaba un único trigger: always_on"]
+    return []
+
+
+def check_portable(root, portable, load=read_text):
     text = read_text(portable)
     marker = "\n\n# Gobernanza e Invariantes"
     if marker not in text:
         return ["Portable: falta el comienzo del cuerpo normativo"]
     head = text.split(marker, 1)[0]
-    expected = head + "\n\n" + "\n\n---\n\n".join(
-        module_body(read_text(root / name)) for name in RULES
-    ) + "\n"
+    if head + "\n\n" != HEADER:
+        return ["Portable: cabecera o revisión distinta de la esperada"]
+    expected = HEADER + "\n\n---\n\n".join(module_body(load(root / name)) for name in RULES) + "\n"
     return [] if expected == text else ["Portable: cuerpo distinto de los cinco módulos"]
+
+
+def check_entry(entry):
+    """Only declarations in the visible list count, in their declared order."""
+    text = re.sub(r"<!--.*?(?:-->|\Z)", "", strip_fenced_code(read_text(entry)), flags=re.S)
+    errors = []
+    if not text.partition("\n")[0].endswith(f"({EDITION})"):
+        errors.append(f"{entry.name}: fecha esperada {EDITION}")
+    groups = (("GOV/COD/CNT", VERSION, MODULES[:3]), ("TRA", TRA, MODULES[3:4]), ("OPS", OPS, MODULES[4:]))
+    lines = [part for line in text.splitlines() if line.startswith("- ")
+             for part in re.split(r"\. (?=(?:GOV/COD/CNT|TRA|OPS) )", line[2:])]
+    for label, version, names in groups:
+        rows = [line for line in lines if line.startswith(label + " ")]
+        pattern = r",\s*".join(r"(?:\.agents/rules/)?" + re.escape(name) + r"(?: \(\d+[–-]\d+\))?" for name in names)
+        if len(rows) != 1 or not re.fullmatch(re.escape(f"{label} {version}: ") + pattern + r"\.?\s*", rows[0]):
+            errors.append(f"{entry.name}: se esperaba {label} {version} con {', '.join(names)}")
+    return errors
+
+
+def check_integrity(root, entry, load=read_text, *, check_git=True):
+    errors, incomplete = [], []
+    try:
+        errors.extend(check_entry(entry))
+    except (OSError, UnicodeError):
+        incomplete.append(f"Entrada ilegible: {entry.name}")
+    for path, version in zip(RULES, (VERSION, VERSION, VERSION, TRA, OPS)):
+        try:
+            source = load(root / path)
+            if path == RULES[0]:
+                errors.extend(check_gov(source))
+            body = module_body(source)
+            # TRA declara la versión debajo del título.
+            line = body.partition("\n\n")[2].partition("\n")[0] if path == RULES[3] else body.partition("\n")[0]
+            if re.findall(r"\bV\d+(?:\.\d+)+\b", line) != [version]:
+                errors.append(f"{path}: versión esperada {version}")
+        except (OSError, UnicodeError):
+            incomplete.append("Módulo ilegible: " + path)
+    if not check_git:
+        return errors, incomplete
+    try:
+        cmd = ["git", "-C", str(root), "ls-files", "-tz", "--cached", "--others",
+               "--exclude-standard", "--", "tools", R3]
+        data = subprocess.check_output(cmd, timeout=10, stderr=subprocess.PIPE).decode()
+        files = {row[2:]: row[0] for row in data.split("\0") if row}
+        scripts = {p for p in files if p.endswith((".py", ".mjs", ".js"))}
+        for path in sorted(REQUIRED | scripts):
+            if not (root / path).is_file():
+                errors.append("Falta en disco: " + path)
+            elif files.get(path) not in ("H", "S"):
+                errors.append("Sin seguimiento en Git: " + path)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        incomplete.append("Índice de Git no disponible")
+    return errors, incomplete
+
+
+def check_index(root, entry):
+    """Compare Git-normalized sources with the index, without writing objects."""
+    git = ["git", "--no-optional-locks", "-C", str(root)]
+    def output(*args):
+        return subprocess.check_output(git + list(args), timeout=15, stderr=subprocess.PIPE).decode()
+    if entry.is_symlink():
+        return ["La entrada del índice no puede ser un enlace simbólico"], []
+    try:
+        entry_name = entry.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return ["La entrada debe estar dentro de la raíz para --index"], []
+    required = REQUIRED | set(RULES) | {entry_name, "tools/check_config_sync.py",
+        "tools/test_check_config_sync.py", ".agents/hooks/stop-check.mjs", "tools/test_stop_check.py"}
+    try:
+        data = output("ls-files", "--stage", "-z", "--", entry_name, R3, ".agents", "tools/*.py",
+                      "tools/*.js", "tools/*.mjs", "tools/vendor/*/LICENSE", "tools/README.md", "tools/requirements.txt",
+                      "docs/regresiones.md", "docs/generar_portable.py", "SHA256SUMS-ACTIVOS.txt")
+        blobs = {}
+        for row in filter(None, data.split("\0")):
+            meta, name = row.split("\t", 1)
+            mode, oid, stage = meta.split()
+            if stage != "0" or mode not in ("100644", "100755"):
+                return ["Conflicto o entrada no regular en el índice: " + name], []
+            blobs[name] = oid
+        errors = ["Ausente del índice: " + p for p in sorted(required - blobs.keys())]
+        paths = [p for p in blobs if (root / p).is_file() and not (root / p).is_symlink()]
+        errors.extend("Archivo local ausente o no regular: " + p for p in sorted(blobs.keys() - set(paths)))
+        if paths:
+            ids = output("hash-object", "--", *paths).splitlines()
+            errors.extend("Índice distinto del archivo probado: " + p
+                          for p, oid in zip(paths, ids, strict=True) if blobs[p] != oid)
+        return errors, []
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return [], ["No se pudo comparar el índice de Git con los archivos locales"]
 
 
 def check_mirror(master, mirror):
@@ -107,29 +214,55 @@ def public_files(repo):
     return set(subprocess.check_output(args, timeout=10).decode("utf-8").split("\0")) - {""}
 
 
+LIST_MARKER = re.compile(r" {0,3}(?:[-+*]|\d{1,9}[.)])(?: {1,4}(?! )| )")
+# CommonMark §4.1: a thematic break takes precedence over a list marker.
+THEMATIC_BREAK = re.compile(r" {0,3}(?:(?:- *){3,}|(?:\* *){3,}|(?:_ *){3,})")
+FENCE_OPEN = re.compile(r" {0,3}(\x60{3,}|~{3,})")
+
+
 def strip_fenced_code(text):
-    """Remove Markdown fenced code blocks respecting fence char (` or ~) and length."""
+    """Measure fence indentation relative to the containing list item."""
     out = []
-    fence_char = None
-    fence_len = 0
-    for line in text.splitlines(keepends=True):
-        stripped = line.lstrip(" \t")
-        if fence_char is None:
-            m = re.match(r"^(`{3,}|~{3,})", stripped)
-            if m:
-                fence_char = m.group(1)[0]
-                fence_len = len(m.group(1))
+    margins = [0]
+    closing = None
+    # Markdown lines end only at CR, LF or CRLF. Preserve other Unicode
+    # whitespace, which is content even when it follows a potential fence.
+    for line in re.findall(r"[^\r\n]*(?:\r\n?|\n)|[^\r\n]+\Z", text):
+        expanded = line.rstrip("\r\n").expandtabs(4)
+        indent = len(expanded) - len(expanded.lstrip(" "))
+        if closing:
+            if not expanded.strip(" "):
                 continue
-            out.append(line)
-        else:
-            m_close = re.match(rf"^({re.escape(fence_char)}{{{fence_len},}})[ \t]*\r?\n?$", stripped)
-            if m_close:
-                fence_char = None
-                fence_len = 0
+            if indent >= margins[-1]:
+                if closing.fullmatch(expanded[margins[-1]:].rstrip(" ")):
+                    closing = None
+                continue
+            # A dedent ends the item, including any unclosed fence in it.
+            closing = None
+
+        if expanded.strip(" "):
+            while indent < margins[-1]:
+                margins.pop()
+            # A break can only start in the final run of equal bullets and
+            # spaces. Avoid rescanning long chains of nested list markers.
+            body = expanded.rstrip(" ")
+            suffix = len(body.rstrip(" " + body[-1])) if body.endswith(("-", "*")) else len(body)
+            while marker := LIST_MARKER.match(expanded, margins[-1]):
+                if margins[-1] >= suffix and THEMATIC_BREAK.fullmatch(expanded, margins[-1]):
+                    break
+                margins.append(marker.end())
+        content = expanded[margins[-1]:]
+        opening = FENCE_OPEN.match(content)
+        if opening:
+            fence = opening[1]
+            if fence[0] != "\x60" or "\x60" not in content[opening.end():]:
+                closing = re.compile(r" {0,3}" + re.escape(fence[0]) + "{%d,}" % len(fence))
+                continue
+        out.append(line)
     return "".join(out)
 
 
-def check_public(repo):
+def check_public(repo, master=None):
     errors, incomplete = [], []
     example = repo / "examples/nauscopio"
     profile = repo / "profiles/chatgpt"
@@ -142,16 +275,17 @@ def check_public(repo):
         return errors, ["Inventario público no disponible"]
     except ValueError as exc:
         return [str(exc)], incomplete
-    try:
-        errors.extend(check_portable(example, example / R3))
-        if (example / R3).read_bytes() != (profile / "Directivas-portables-R5.md").read_bytes():
-            errors.append("Portables públicos R3/R5 no idénticos")
-    except (OSError, UnicodeError):
-        incomplete.append("Portables/módulos públicos no disponibles")
+    required = {f"examples/nauscopio/{name}" for name in (*RULES, R3)}
+    required.add("profiles/chatgpt/Directivas-portables-R5.md")
+    absent = required - (files & set(listed))
+    errors.extend("Falta en el inventario público: " + name for name in sorted(absent))
+    repo_resolved = repo.resolve()
+    invalid = set()
     for rel in sorted(files):
         path = repo / rel
-        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(repo.resolve()):
+        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(repo_resolved):
             errors.append("Archivo inventariado ausente o no regular: " + rel)
+            invalid.add(rel)
             continue
         if not rel.endswith((".md", ".txt")):
             continue
@@ -161,7 +295,6 @@ def check_public(repo):
             incomplete.append("Documento no disponible: " + rel)
             continue
         stripped = strip_fenced_code(text)
-        repo_resolved = repo.resolve()
         for match in re.finditer(r"\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+[^)\n]*)?\)", stripped):
             raw_dest = (match[1] or match[2]).strip()
             dest = unquote(raw_dest.split("#", 1)[0])
@@ -179,6 +312,151 @@ def check_public(repo):
                 prefix = "" if rel_target == "." else rel_target + "/"
                 if not any(f.startswith(prefix) for f in files):
                     errors.append("Enlace local a directorio vacío en inventario público: " + rel)
+    if not absent and not (required & invalid):
+        try:
+            load = cache(read_text)
+            errors.extend(check_gov(load(example / RULES[0])))
+            errors.extend(check_portable(example, example / R3, load))
+            published = (example / R3).read_bytes()
+            if published != (profile / "Directivas-portables-R5.md").read_bytes():
+                errors.append("Portables públicos R3/R5 no idénticos")
+            if master is not None and published != (master / R3).read_bytes():
+                errors.append("El R3 público difiere del maestro")
+        except (OSError, UnicodeError):
+            incomplete.append(f"No se pudo cotejar {R3} con los módulos públicos y R5")
+    else:
+        incomplete.append("Cotejo de portables pendiente por inventario público incompleto")
+    return errors, incomplete
+
+
+CANDIDATE_FILES = (
+    ".agents/skills/controlled-experiment/SKILL.md",
+    ".agents/skills/controlled-experiment/references/plantilla-experimento.md",
+    ".agents/skills/nauscopio-audit-report/SKILL.md",
+    ".agents/skills/nauscopio-editorial/SKILL.md",
+    ".agents/skills/nauscopio-editorial/correcciones-estilo.md",
+    ".agents/skills/nauscopio-frontend-design/SKILL.md",
+    ".agents/skills/nauscopio-frontend-design/references/pruebas-visuales.md",
+    ".agents/skills/nauscopio-on-steroids/SKILL.md",
+    ".agents/skills/nauscopio-on-steroids/references/continuidad-y-aislamiento.md",
+    ".agents/skills/nauscopio-on-steroids/references/modelos-y-disponibilidad.md",
+    ".agents/skills/nauscopio-on-steroids/references/revision-y-trabajadores.md",
+    ".agents/skills/nauscopio-on-steroids/references/validacion-y-evidencias.md",
+    ".agents/skills/nauscopio-release/SKILL.md",
+    ".agents/skills/nauscopio-translate/SKILL.md",
+    "referencias-codex/skills/adversarial-review/SKILL.md",
+    "referencias-codex/skills/chatgpt-second-opinion/SKILL.md",
+    "referencias-codex/skills/deep-research/SKILL.md",
+    "referencias-codex/skills/gemini-frontend-design/LICENSE",
+    "referencias-codex/skills/gemini-frontend-design/PROVENANCE.md",
+    "referencias-codex/skills/gemini-frontend-design/SKILL.md",
+    "referencias-codex/skills/socratic-tutor/SKILL.md",
+    "referencias-codex/skills/spec-delivery/SKILL.md",
+    "referencias-codex/skills/swarm-protocol/SKILL.md",
+    "referencias-codex/skills/verify-readonly/SKILL.md",
+)
+
+
+EVENTS = ("PreToolUse", "PostToolUse", "SessionStart", "PermissionRequest",
+          "SubagentStart", "SubagentStop")
+
+
+def check_registry(text):
+    from collections import Counter
+    ids = re.findall(r"^ {0,3}(?:\|[ \t]*|#{1,6}[ \t]+)\x60?(REG-\d+)\b",
+                     strip_fenced_code(text), re.M)
+    counts = Counter(ids)
+    errors = [f"Identificador repetido: {key}" for key, n in counts.items() if n > 1]
+    for key in ("REG-35", "REG-36"):
+        if key not in counts:
+            errors.append("Falta " + key)
+    return errors
+
+
+def nonempty(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def commands_ok(items):
+    return isinstance(items, list) and bool(items) and all(
+        isinstance(item, dict) and item.get("type") == "command"
+        and nonempty(item.get("command"))
+        and type(item.get("timeout")) is int and item["timeout"] > 0
+        for item in items)
+
+
+def check_descriptor(name, data, notes):
+    if not isinstance(data, dict):
+        return False
+    if name.endswith("/agents-hooks.json.txt"):
+        stop = data.get("nauscopio-stop-check")
+        if not isinstance(stop, dict) or type(stop.get("enabled")) is not bool:
+            return False
+        if not commands_ok(stop.get("Stop")):
+            return False
+        if not stop["enabled"]:
+            notes.append("Stop deshabilitado en el descriptor archivado")
+        return True
+    events = data.get("hooks")
+    if not isinstance(events, dict) or not set(EVENTS).issubset(events):
+        return False
+    for groups in events.values():
+        if not isinstance(groups, list) or not groups:
+            return False
+        for group in groups:
+            if not (isinstance(group, dict) and nonempty(group.get("matcher"))
+                    and commands_ok(group.get("hooks"))):
+                return False
+    return True
+
+
+def candidate_checks(root, notes=None):
+    import json
+    import tomllib
+    errors, incomplete = [], []
+    if notes is None:
+        notes = []
+    expected = set(CANDIDATE_FILES)
+    actual = {p.relative_to(root).as_posix()
+              for folder in (".agents/skills", "referencias-codex/skills")
+              for p in (root / folder).rglob("*") if p.is_file()}
+    for name in sorted(expected ^ actual):
+        errors.append("Inventario de skills distinto: " + name)
+    for name in sorted(actual & expected):
+        path = root / name
+        try:
+            body = read_text(path)
+            if path.name == "SKILL.md":
+                header = body.split("---", 2)
+                if (len(header) != 3 or header[0] or
+                        "name: " + path.parent.name not in header[1].splitlines() or
+                        not re.search(r"^description:\s*\S", header[1], re.M)):
+                    errors.append("Cabecera de skill: " + name)
+            for link in re.findall(r"\]\(([^)]+)\)", body):
+                if ":" not in link and not (path.parent / link.split("#")[0]).exists():
+                    errors.append("Referencia local ausente en " + name)
+        except (OSError, UnicodeError):
+            incomplete.append(name)
+    for name in ("entrada-original.md", "referencias-codex/nauscopio-SKILL.md.txt", "referencias-codex/codex-config.toml.txt",
+                 "referencias-codex/codex-hooks.json.txt", "referencias-codex/agents-hooks.json.txt"):
+        try:
+            text = read_text(root / name)
+            if name.endswith(".json.txt"):
+                data = json.loads(text)
+                if not check_descriptor(name, data, notes):
+                    errors.append("Descriptor incompleto: " + name)
+            elif name.endswith(".toml.txt"):
+                if not nonempty(tomllib.loads(text).get("developer_instructions")):
+                    errors.append("Faltan instrucciones: " + name)
+            elif name.endswith("SKILL.md.txt"):
+                if not text.startswith("---\nname: nauscopio\n"):
+                    errors.append("Adaptador local inválido")
+            elif not all(v in text for v in (VERSION, TRA, OPS, *MODULES)):
+                errors.append("Entrada desactualizada: " + name)
+        except OSError:
+            incomplete.append(name)
+        except (ValueError, AttributeError):
+            errors.append("Formato inválido: " + name)
     return errors, incomplete
 
 
@@ -187,17 +465,59 @@ def main(argv=None):
     parser.add_argument("--master", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--mirror", type=Path)
     parser.add_argument("--public", type=Path, help="Raíz de un checkout público")
+    parser.add_argument("--candidate", action="store_true", help="Entrada propuesta, inventario del taller y adaptadores archivados")
+    parser.add_argument("--integrity", nargs="?", const="", metavar="ENTRADA",
+                        help="Contrastar fecha, versiones y archivos necesarios en Git")
+    parser.add_argument("--entry-only", type=Path, metavar="ENTRADA", help="Validar la entrada sin exigir Git")
+    parser.add_argument("--index", action="store_true", help="Añadir integridad y cotejo de contenido con el índice de Git")
     args = parser.parse_args(argv)
+    print("Normativa: cinco módulos, R3 y registro de regresiones")
+    print("Adaptadores y skills:", "estructura local, sin activación" if args.candidate else "NO EJECUTADO")
+    print("Distribución | espejo:", "solicitado" if args.mirror else "NO EJECUTADO",
+          "| público:", "solicitado" if args.public else "NO EJECUTADO")
     errors, incomplete = [], []
+    # Compartir la misma lectura solo durante esta invocación.
+    load = cache(read_text)
     try:
-        errors.extend(check_portable(args.master, args.master / R3))
+        errors.extend(check_portable(args.master, args.master / R3, load))
     except (OSError, UnicodeError):
         incomplete.append("Maestro/portable R3 sin acceso o ilegible")
+    try:
+        errors.extend(check_registry(read_text(args.master / "docs/regresiones.md")))
+    except (OSError, UnicodeError):
+        incomplete.append("Registro de regresiones ilegible")
+    if args.integrity is not None or args.index or args.candidate:
+        default = "entrada-propuesta.md" if args.candidate else "AGENTS.md"
+        entry = Path(args.integrity) if args.integrity else args.master / default
+        check_git = args.integrity is not None or args.index
+        print("Entrada:", entry, "| seguimiento Git:", "solicitado" if check_git else "NO EJECUTADO")
+        e, i = check_integrity(args.master, entry, load, check_git=check_git)
+        errors.extend(e); incomplete.extend(i)
+        if args.index:
+            print("Comparación con el contenido del índice de Git solicitada")
+            e, i = check_index(args.master, entry)
+            errors.extend(e); incomplete.extend(i)
+    elif not args.entry_only:
+        try:
+            errors.extend(check_gov(load(args.master / RULES[0])))
+        except (OSError, UnicodeError):
+            incomplete.append("Cabecera de GOV ilegible")
+    if args.entry_only:
+        print("Entrada explícita:", args.entry_only)
+        e, i = check_integrity(args.master, args.entry_only, load, check_git=False)
+        errors.extend(e); incomplete.extend(i)
+    if args.candidate:
+        notes = []
+        e, i = candidate_checks(args.master, notes)
+        for note in notes:
+            print("AVISO:", note)
+        errors.extend(e)
+        incomplete.extend(i)
     if args.mirror:
         e, i = check_mirror(args.master, args.mirror)
         errors.extend(e); incomplete.extend(i)
     if args.public:
-        e, i = check_public(args.public)
+        e, i = check_public(args.public, args.master)
         errors.extend(e); incomplete.extend(i)
     for item in errors:
         print("FALLIDO:", item)

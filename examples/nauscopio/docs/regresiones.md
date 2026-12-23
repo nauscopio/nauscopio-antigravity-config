@@ -75,3 +75,11 @@ Contrastar la exportación con los originales [82000](https://www.ine.es/jaxiT3/
 ```sh
 python -B -c "import sys; from PIL import Image; im = Image.open(sys.argv[1]); im.load(); print(im.size); sys.exit(int(im.size != (1600, 900)))" "imagen.png"
 ```
+
+## REG-36 · Caracteres de Blogger en scripts
+
+Aplicar COD-08 y TRA-05. Las pruebas sintéticas de tools/test_blogger.py cubren dos idiomas, escapes conservados, texto vulnerable y entidades transformadas. La exportación real, el DOM SVG y el HTML publicado requieren comprobaciones independientes.
+
+## REG-37 · Cantidades en HTML sin cuerpo explícito
+
+Con `--pair-numbers`, comparar `<html lang="es"><span>10 W</span></html>` con `<html lang="en"><span>90 W</span></html>`. Debe devolver 1 con el aviso de cifras y unidades. Con 10 W en ambos casos debe devolver 0. La comparación básica no exige paridad numérica. El texto de títulos del documento, plantillas, estilos y scripts queda fuera del recuento de texto suelto. Las pruebas `DocumentPairTests` del [validador](../tools/test_validate_local.py) cubren también el modo estricto.

@@ -1,3 +1,8 @@
 *.py text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
+/.gitattributes text eol=lf
+/examples/nauscopio/.agents/hooks/stop-check.mjs text eol=lf
+/examples/nauscopio/tools/reg36.mjs text eol=lf
+/examples/nauscopio/tools/vendor/acorn-8.19.2/acorn.mjs text eol=lf
+/examples/nauscopio/tools/vendor/acorn-8.19.2/LICENSE text eol=lf

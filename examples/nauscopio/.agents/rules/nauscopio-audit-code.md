@@ -1,9 +1,9 @@
 ---
 trigger: model_decision
-description: Reglas V11.2.3 para auditar, depurar y desplegar código (HTML, DOM, CSS, JS, accesibilidad, SEO diagnóstico por URL, Blogger XML y jsDelivr). Actívala siempre que audites código, SEO técnico, edites plantillas/activos o valides cambios técnicos.
+description: Reglas V11.2.4 para auditar, depurar y desplegar código (HTML, DOM, CSS, JS, accesibilidad, SEO diagnóstico por URL, Blogger XML y jsDelivr). Actívala siempre que audites código, SEO técnico, edites plantillas/activos o valides cambios técnicos.
 ---
 
-# Auditoría Técnica y SEO — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
+# Auditoría Técnica y SEO — Nauscopio (`nauscopio.blogspot.com`) V11.2.4
 
 > **Nota normativa:** Este documento se rige por la jerarquía, niveles (`[OBLIGATORIO]`, `[CONVENCIÓN]`, `[CONDICIONAL]`), estados de prueba, autorizaciones y escala `P0–P3` definidos en `nauscopio-debug-mirrors.md` (`GOV-01`–`GOV-10`).
 
@@ -32,13 +32,14 @@ description: Reglas V11.2.3 para auditar, depurar y desplegar código (HTML, DOM
 - **Etiquetas literales en prosa/changelogs:** cualquier mención a etiquetas HTML (`<a>`, `<main>`, `<div class="...">`) debe ir escapada con `&lt;` / `&gt;` dentro de `<code>...</code>` (`REG-01`).
 - **Integridad de `.indice-grid`:** cada tarjeta debe abrir `<div class="indice-card"...>` y cerrar `</div>` antes de la siguiente tarjeta o `<details>` (`REG-02`).
 - **SVGs embebidos:** prohibido el atributo XML `height="auto"` (`REG-03`). Usa `viewBox` + `width="100%"` y controla la altura por CSS.
-- **Imágenes (`<img>`):** prohibidos `<img>` reales sin `src` o con `src="null"`/`"undefined"`. Imagen principal (`§0 exec-img`), si visible inicialmente y candidata a LCP: valorar `loading="eager"`, `fetchpriority="high"` y resolución suficiente. Imágenes fuera de pantalla: valorar `loading="lazy"`. Indicar dimensiones intrínsecas o relación de aspecto y `alt` descriptivo (`alt=""` solo si decorativa). No exigir imagen principal donde no corresponda.
+- **Imágenes (`<img>`):** prohibidos `<img>` reales sin `src` o con `src="null"`/`"undefined"`. Imagen principal (`§0 exec-img`), si visible inicialmente y candidata a LCP: valorar `loading="eager"`, `fetchpriority="high"` y resolución suficiente. En Blogger, declarar explícitamente `loading="eager"` (si se omite, la plataforma inyecta `loading="lazy"` automáticamente) y comprobarlo en el HTML servido. Imágenes fuera de pantalla: valorar `loading="lazy"`. Indicar dimensiones intrínsecas o relación de aspecto y `alt` descriptivo (`alt=""` solo si decorativa). No exigir imagen principal donde no corresponda.
 - **Imagen social de los informes `[OBLIGATORIO]`.** Desde el 16-12-2026, crear o sustituir cada imagen social de informe en **1600 × 900 px exactos (16:9)**. Comprobar los píxeles reales del archivo que se va a entregar o subir. La relación de aspecto, el tamaño en pantalla, una vista previa del chat y el segmento `/s1600/` de una URL no acreditan las dimensiones. Si el mismo archivo aparece en `<img>` o en `ImageObject` de JSON-LD, indicar `width="1600"` y `height="900"` en HTML y los números `1600` y `900` en JSON-LD. Mantener el diseño adaptable. Quedan fuera las miniaturas, los gráficos interiores y el logotipo genérico. Se conservan las imágenes anteriores hasta su sustitución.
 - **Estructura y accesibilidad:** un `<h1>` principal por informe como convención Nauscopio (comprobar también el DOM envuelto por Blogger); jerarquía de encabezados válida sin `<h3>` vacíos u ocultos; landmarks semánticos (`header`, `nav`, `main`, `article`, `aside`, `footer`); IDs y anclas existentes; `<a href>` rastreables; navegación por teclado y foco visible; contraste WCAG AA aplicable: texto normal 4,5:1, texto grande 3:1, componentes y gráficos sujetos a contraste no textual 3:1; considerar excepciones del estándar. Objetivos internos más exigentes se etiquetan como convenciones; contenido esencial accesible sin JS.
 
 **Convenciones de Nauscopio `[CONVENCIÓN]`:**
 - Usar `<nav aria-label="...">` (en índice y móvil) en lugar de `div role="navigation"`.
 - No agrupar dos enlaces de informes distintos dentro del mismo `<h3>` (usar `<h3>` descriptivo + `<ul>`).
+- **Imágenes de Historia y Economía (16:9):** `1600 × 900 px` para hero e imagen social obligatoria (`REG-35`), `1200 × 675 px` para imagen de cierre del informe y `600 × 338 px` para miniaturas en portadas e índices.
 
 ## `COD-04` Auditoría CSS, cascada Blogger y modos visual/impresión
 - **Jerarquía de estilos `[OBLIGATORIO]`:** `<b:skin>` (Tema XML) → hojas compartidas (`report-core`, `report-extras`, `portada`) → CSS de página → `<style>` inline residual.
@@ -88,6 +89,9 @@ La secuencia `válido → accesible → rastreable → indexable → indexado �
   - **OpenSEO y otros:** registrar fecha, cobertura, renderizado JS y Lighthouse; no equiparar a Googlebot ni inferir indexación indirecta. Evitar solicitudes de reindexación repetidas sin cambios reales.
 
 ## `COD-08` Flujo de cambios, despliegue y validación dual `[OBLIGATORIO]`
+- Separa comprobaciones sin red, muestra HTTP acotada, auditoría completa y navegador. Indica rutas, dependencias, idiomas y versiones cubiertos. Una auditoría del sitio publicado no valida la candidata local.
+- REG-36 (scripts de páginas Blogger). En las cadenas JS y JSON-LD afectadas protege € con \u20AC y ’ con \u2019. Conserva los escapes al exportar. Simula la conversión a &#8364; y &#8217; en copias ES/EN. Verifica valores calculados, texto mostrado, descripciones SVG y JSON-LD interpretado. Examina coincidencias en comentarios o ejemplos antes de corregir. Tras publicación autorizada repite sobre HTML servido y DOM. Evita sustituciones globales.
+
 1. **Antes de editar (`GOV-06`):** definir alcance, versiones, dependencias, riesgos y criterios de aceptación; preservar originales, contenido, cifras, gráficos y funciones; guardar diff.
 2. **Flujo obligatorio:** `reproducir → causa → test previo → corregir → regresión → autorizar → publicar → verificar → registrar`.
 3. **Validación local:** ejecutar lint y tests (matemáticos, funcionales, documentales, HTTP/DOM) sin debilitarlos. Si existe un validador local (p. ej. `check_informe.py` `[CONDICIONAL]`), ejecutarlo, registrar comando/salida/código y comprobar su cobertura (`éxito ≠ validación universal`). Verificar equilibrio de `{}`/`()`, soporte de 4 idiomas en `i18n` y ausencia de reglas destructivas sobre `<b:skin>`.

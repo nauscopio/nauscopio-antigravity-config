@@ -1,12 +1,12 @@
 ---
 trigger: model_decision
-description: Protocolo TRA V1.0.1 para traducir informes técnicos de Nauscopio (ES ↔ EN, catalán y otros idiomas) por bloques, con localización verificada de enlaces, glosarios y validación diferenciada. Actívala siempre que traduzcas o revises traducciones de informes.
+description: Protocolo TRA V1.0.2 para traducir informes técnicos de Nauscopio (ES ↔ EN, catalán y otros idiomas) por bloques, con localización verificada de enlaces, glosarios y validación diferenciada. Actívala siempre que traduzcas o revises traducciones de informes.
 ---
 
 # NAUSCOPIO — Protocolo de traducción de informes técnicos
 
-**Versión:** TRA V1.0.1 · 30-11-2026  
-**Estado:** módulo integrado en las directivas maestras (`.agents/rules/nauscopio-translation.md`).  
+**Versión:** TRA V1.0.2 · 21-12-2026
+**Estado:** módulo integrado en las directivas maestras (`.agents/rules/nauscopio-translation.md`).
 **Ámbito:** informes técnicos y divulgativos de Nauscopio en Blogger; ES ↔ EN, catalán y otros idiomas. Aplicable a ChatGPT, Gemini, Codex y otras IA.
 
 ## TRA-01 — Gobernanza y alcance [OBLIGATORIO]
@@ -54,6 +54,8 @@ Aplicable en las fases 6 y 10 cuando exista un glosario o listado cuya ordenaci�
 - No reordenar secciones narrativas, referencias numeradas ni listas con orden causal, cronológico o funcional por el mero hecho de traducirlas.
 
 ## TRA-05 — Validación y control de regresiones
+En cada idioma reproduce las mismas entradas y límites de los simuladores. Compara resultados antes del formato y comprueba unidades, mensajes, navegación recíproca, descripciones SVG y JSON-LD. Aplica COD-08/REG-36 al exportar y tras publicar cuando proceda.
+
 
 Las comprobaciones de una categoría no sustituyen las de otra. Una igualdad de recuentos no demuestra que la traducción sea correcta.
 

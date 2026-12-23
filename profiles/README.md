@@ -1,6 +1,6 @@
 # Perfiles públicos de Nauscopio
 
-**Edición pública del 17 de diciembre de 2026 · núcleo OPS V1.7; Codex R1.4 experimental y R1.3 histórica congelada.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Núcleo V11.2.4 · TRA V1.0.2 · OPS V1.8 · 23 de diciembre de 2026.** La revisión afecta a Antigravity, Gemini web, ChatGPT y Chat On Steroids. Los perfiles de Codex conservan su propio núcleo y sus pruebas.
 
 Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](../examples/nauscopio/README.md) contiene las reglas y skills reutilizables; no mantener fuentes normativas independientes. Codex conserva R1.3 (OPS V1.6) como referencia histórica y publica R1.4 (OPS V1.7) como copia separada experimental, sin sustituir el núcleo vigente.
 

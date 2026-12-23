@@ -1,9 +1,9 @@
 ---
 trigger: always_on
-description: Gobernanza permanente, jerarquía normativa, seguridad operativa en Blogger/GitHub y metodología de evidencia V11.2.3 para Nauscopio.
+description: Gobernanza permanente, jerarquía normativa, seguridad operativa en Blogger/GitHub y metodología de evidencia V11.2.4 para Nauscopio.
 ---
 
-# Gobernanza e Invariantes — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
+# Gobernanza e Invariantes — Nauscopio (`nauscopio.blogspot.com`) V11.2.4
 
 ## `GOV-01` Jerarquía normativa y resolución de conflictos `[OBLIGATORIO]`
 1. Este documento (`nauscopio-debug-mirrors.md`) prevalece sobre `nauscopio-audit-code.md` (`COD`), `nauscopio-audit-content.md` (`CNT`) `nauscopio-translation.md` (`TRA`) y `nauscopio-agent-orchestration.md` (`OPS`) ante cualquier contradicción.
@@ -37,6 +37,8 @@ Ante cualquier error de HTML, maquetación, DOM, metadatos, `hreflang`, CSS, JS 
 - **Prohibición de declarar pruebas sin evidencia:** queda terminantemente **prohibido** marcar una prueba como `VERIFICADO` o declararla ejecutada sin aportar su evidencia concreta (comando, salida, código/cabecera HTTP, inspección DOM verificada o captura).
 
 ## `GOV-06` Autorización y control de cambios `[OBLIGATORIO]`
+Distingue lectura, preparación local, instalación y publicación. Reutiliza el permiso vigente dentro de su alcance. Mantén separada la candidata del original. Antes de pedir autorización para cambios sensibles, indica ruta, cambio exacto y reversión. Una configuración declarada no demuestra su carga, ejecución ni aislamiento.
+
 - **Capacidad de escritura ≠ autorización:** peticiones como «revisa y cuenta/cuéntame» equivalen estrictamente a auditar.
 - Una petición de corrección permite preparar una copia local dentro del alcance; no equivale a permiso de publicar ni modificar originales o recursos compartidos. Registrar destino, alcance y autorización.
 - **Límites sin permiso explícito:** prohibido editar fuera del alcance acordado, sobrescribir originales, publicar en Blogger, borrar contenido, hacer `push`/`merge` o alterar recursos globales.

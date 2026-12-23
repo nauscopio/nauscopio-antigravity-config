@@ -23,3 +23,5 @@ Leer AGENTS.md y GOV/COD/CNT/TRA/OPS. Consultar README y docs/regresiones.md. Po
 ## Ejecución dinámica opcional
 
 En Antigravity solicitar /run-workflow para carriles de lectura paralelos y consolidación secuencial; revisar script antes de aprobar. En ChatGPT On Steroids o Codex usar agentes disponibles o ejecución secuencial. No crear agente personalizado ni duplicar reglas. No publicar automáticamente.
+
+Por comprobación registra versión, alcance, entorno, evidencia, estado GOV-05 y pendiente. Separa candidata local, GitHub, CDN y Blogger.

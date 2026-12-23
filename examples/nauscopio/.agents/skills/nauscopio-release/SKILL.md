@@ -23,8 +23,11 @@ Sigue estrictamente la gobernanza de `.agents/rules/nauscopio-debug-mirrors.md` 
    - Tema XML: línea `1` empieza exactamente por `<?xml` y `<script>` inline usa solo `/* ... */`, nunca `//` (`GOV-04`, `REG-09`).
    - Páginas: filtra comentarios `<!-- ... -->` antes de contar nodos, comprueba etiquetas escapadas en prosa (`REG-01`), cierre de `.indice-card` (`REG-02`), ausencia de `height="auto"` en `<svg>` (`REG-03`) y bloques de embargo `DESCOMENTAR AL PUBLICAR` intactos (`GOV-04`).
    - JSON-LD parseable sin errores y sincronización de índices/contadores (`CNT-06`) cuando proceda.
-4. **Auditor local y tests del repositorio:** ejecuta `python tools/audit_nauscopio.py --out tools/informe-auditoria.md` y `python -m unittest tools/test_audit_nauscopio.py -v` cuando cambien activos, índices o el propio auditor; registra las salidas reales.
+4. **Sin red.** Ejecuta las pruebas aplicables de tools/README.md. Para páginas Blogger añade REG-36 y los casos funcionales ES/EN. Comprueba dependencias antes de ejecutar. No generes informes en disco durante una revisión de lectura.
 5. **Privacidad previa a compartir/publicar (`GOV-10`, `REG-25`):** revisa fuente sin filtrar, comentarios, metadatos, anexos, imágenes originales y archivos descargables para confirmar ausencia de credenciales, datos privados no autorizados o contenido embargado.
+
+### Comprobación HTTP independiente
+Con acceso autorizado, usa «python -B tools/audit_nauscopio.py --limit 5» para la muestra del sitio servido. Omite el límite solo en una auditoría completa. Usa «--out» únicamente con destino autorizado y sin sobrescribir informes previos. Registra cobertura y versión observada aparte de la candidata.
 
 ## Fase 2 — Validación previa en navegador (candidato local / previsualización)
 Usa **Chrome DevTools** sobre el candidato local (nunca atribuyas resultados del Blogger anterior al candidato):

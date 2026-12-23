@@ -1,8 +1,8 @@
-# NAUSCOPIO — Directivas IA V11.2.3 · OPS V1.7 · 16-12-2026
+# NAUSCOPIO — Directivas IA V11.2.4 · OPS V1.8 · 21-12-2026
 
-Fuente maestra: cinco módulos (GOV/COD/CNT V11.2.3, TRA V1.0.1 y OPS V1.7) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.
+Fuente maestra: cinco módulos (GOV/COD/CNT V11.2.4, TRA V1.0.2 y OPS V1.8) en `.agents/rules/`. Cuerpo íntegro, sin cabeceras de activación de plataforma. Consultar también `docs/regresiones.md` y `README.md` cuando corresponda.
 
-# Gobernanza e Invariantes — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
+# Gobernanza e Invariantes — Nauscopio (`nauscopio.blogspot.com`) V11.2.4
 
 ## `GOV-01` Jerarquía normativa y resolución de conflictos `[OBLIGATORIO]`
 1. Este documento (`nauscopio-debug-mirrors.md`) prevalece sobre `nauscopio-audit-code.md` (`COD`), `nauscopio-audit-content.md` (`CNT`) `nauscopio-translation.md` (`TRA`) y `nauscopio-agent-orchestration.md` (`OPS`) ante cualquier contradicción.
@@ -36,6 +36,8 @@ Ante cualquier error de HTML, maquetación, DOM, metadatos, `hreflang`, CSS, JS 
 - **Prohibición de declarar pruebas sin evidencia:** queda terminantemente **prohibido** marcar una prueba como `VERIFICADO` o declararla ejecutada sin aportar su evidencia concreta (comando, salida, código/cabecera HTTP, inspección DOM verificada o captura).
 
 ## `GOV-06` Autorización y control de cambios `[OBLIGATORIO]`
+Distingue lectura, preparación local, instalación y publicación. Reutiliza el permiso vigente dentro de su alcance. Mantén separada la candidata del original. Antes de pedir autorización para cambios sensibles, indica ruta, cambio exacto y reversión. Una configuración declarada no demuestra su carga, ejecución ni aislamiento.
+
 - **Capacidad de escritura ≠ autorización:** peticiones como «revisa y cuenta/cuéntame» equivalen estrictamente a auditar.
 - Una petición de corrección permite preparar una copia local dentro del alcance; no equivale a permiso de publicar ni modificar originales o recursos compartidos. Registrar destino, alcance y autorización.
 - **Límites sin permiso explícito:** prohibido editar fuera del alcance acordado, sobrescribir originales, publicar en Blogger, borrar contenido, hacer `push`/`merge` o alterar recursos globales.
@@ -65,7 +67,7 @@ Los cinco módulos (`GOV`, `COD`, `CNT`, `TRA` y `OPS`) son la fuente normativa 
 
 ---
 
-# Auditoría Técnica y SEO — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
+# Auditoría Técnica y SEO — Nauscopio (`nauscopio.blogspot.com`) V11.2.4
 
 > **Nota normativa:** Este documento se rige por la jerarquía, niveles (`[OBLIGATORIO]`, `[CONVENCIÓN]`, `[CONDICIONAL]`), estados de prueba, autorizaciones y escala `P0–P3` definidos en `nauscopio-debug-mirrors.md` (`GOV-01`–`GOV-10`).
 
@@ -94,13 +96,14 @@ Los cinco módulos (`GOV`, `COD`, `CNT`, `TRA` y `OPS`) son la fuente normativa 
 - **Etiquetas literales en prosa/changelogs:** cualquier mención a etiquetas HTML (`<a>`, `<main>`, `<div class="...">`) debe ir escapada con `&lt;` / `&gt;` dentro de `<code>...</code>` (`REG-01`).
 - **Integridad de `.indice-grid`:** cada tarjeta debe abrir `<div class="indice-card"...>` y cerrar `</div>` antes de la siguiente tarjeta o `<details>` (`REG-02`).
 - **SVGs embebidos:** prohibido el atributo XML `height="auto"` (`REG-03`). Usa `viewBox` + `width="100%"` y controla la altura por CSS.
-- **Imágenes (`<img>`):** prohibidos `<img>` reales sin `src` o con `src="null"`/`"undefined"`. Imagen principal (`§0 exec-img`), si visible inicialmente y candidata a LCP: valorar `loading="eager"`, `fetchpriority="high"` y resolución suficiente. Imágenes fuera de pantalla: valorar `loading="lazy"`. Indicar dimensiones intrínsecas o relación de aspecto y `alt` descriptivo (`alt=""` solo si decorativa). No exigir imagen principal donde no corresponda.
+- **Imágenes (`<img>`):** prohibidos `<img>` reales sin `src` o con `src="null"`/`"undefined"`. Imagen principal (`§0 exec-img`), si visible inicialmente y candidata a LCP: valorar `loading="eager"`, `fetchpriority="high"` y resolución suficiente. En Blogger, declarar explícitamente `loading="eager"` (si se omite, la plataforma inyecta `loading="lazy"` automáticamente) y comprobarlo en el HTML servido. Imágenes fuera de pantalla: valorar `loading="lazy"`. Indicar dimensiones intrínsecas o relación de aspecto y `alt` descriptivo (`alt=""` solo si decorativa). No exigir imagen principal donde no corresponda.
 - **Imagen social de los informes `[OBLIGATORIO]`.** Desde el 16-12-2026, crear o sustituir cada imagen social de informe en **1600 × 900 px exactos (16:9)**. Comprobar los píxeles reales del archivo que se va a entregar o subir. La relación de aspecto, el tamaño en pantalla, una vista previa del chat y el segmento `/s1600/` de una URL no acreditan las dimensiones. Si el mismo archivo aparece en `<img>` o en `ImageObject` de JSON-LD, indicar `width="1600"` y `height="900"` en HTML y los números `1600` y `900` en JSON-LD. Mantener el diseño adaptable. Quedan fuera las miniaturas, los gráficos interiores y el logotipo genérico. Se conservan las imágenes anteriores hasta su sustitución.
 - **Estructura y accesibilidad:** un `<h1>` principal por informe como convención Nauscopio (comprobar también el DOM envuelto por Blogger); jerarquía de encabezados válida sin `<h3>` vacíos u ocultos; landmarks semánticos (`header`, `nav`, `main`, `article`, `aside`, `footer`); IDs y anclas existentes; `<a href>` rastreables; navegación por teclado y foco visible; contraste WCAG AA aplicable: texto normal 4,5:1, texto grande 3:1, componentes y gráficos sujetos a contraste no textual 3:1; considerar excepciones del estándar. Objetivos internos más exigentes se etiquetan como convenciones; contenido esencial accesible sin JS.
 
 **Convenciones de Nauscopio `[CONVENCIÓN]`:**
 - Usar `<nav aria-label="...">` (en índice y móvil) en lugar de `div role="navigation"`.
 - No agrupar dos enlaces de informes distintos dentro del mismo `<h3>` (usar `<h3>` descriptivo + `<ul>`).
+- **Imágenes de Historia y Economía (16:9):** `1600 × 900 px` para hero e imagen social obligatoria (`REG-35`), `1200 × 675 px` para imagen de cierre del informe y `600 × 338 px` para miniaturas en portadas e índices.
 
 ## `COD-04` Auditoría CSS, cascada Blogger y modos visual/impresión
 - **Jerarquía de estilos `[OBLIGATORIO]`:** `<b:skin>` (Tema XML) → hojas compartidas (`report-core`, `report-extras`, `portada`) → CSS de página → `<style>` inline residual.
@@ -150,6 +153,9 @@ La secuencia `válido → accesible → rastreable → indexable → indexado �
   - **OpenSEO y otros:** registrar fecha, cobertura, renderizado JS y Lighthouse; no equiparar a Googlebot ni inferir indexación indirecta. Evitar solicitudes de reindexación repetidas sin cambios reales.
 
 ## `COD-08` Flujo de cambios, despliegue y validación dual `[OBLIGATORIO]`
+- Separa comprobaciones sin red, muestra HTTP acotada, auditoría completa y navegador. Indica rutas, dependencias, idiomas y versiones cubiertos. Una auditoría del sitio publicado no valida la candidata local.
+- REG-36 (scripts de páginas Blogger). En las cadenas JS y JSON-LD afectadas protege € con \u20AC y ’ con \u2019. Conserva los escapes al exportar. Simula la conversión a &#8364; y &#8217; en copias ES/EN. Verifica valores calculados, texto mostrado, descripciones SVG y JSON-LD interpretado. Examina coincidencias en comentarios o ejemplos antes de corregir. Tras publicación autorizada repite sobre HTML servido y DOM. Evita sustituciones globales.
+
 1. **Antes de editar (`GOV-06`):** definir alcance, versiones, dependencias, riesgos y criterios de aceptación; preservar originales, contenido, cifras, gráficos y funciones; guardar diff.
 2. **Flujo obligatorio:** `reproducir → causa → test previo → corregir → regresión → autorizar → publicar → verificar → registrar`.
 3. **Validación local:** ejecutar lint y tests (matemáticos, funcionales, documentales, HTTP/DOM) sin debilitarlos. Si existe un validador local (p. ej. `check_informe.py` `[CONDICIONAL]`), ejecutarlo, registrar comando/salida/código y comprobar su cobertura (`éxito ≠ validación universal`). Verificar equilibrio de `{}`/`()`, soporte de 4 idiomas en `i18n` y ausencia de reglas destructivas sobre `<b:skin>`.
@@ -163,7 +169,7 @@ La secuencia `válido → accesible → rastreable → indexable → indexado �
 
 ---
 
-# Auditoría Científica, Técnica y Editorial — Nauscopio (`nauscopio.blogspot.com`) V11.2.3
+# Auditoría Científica, Técnica y Editorial — Nauscopio (`nauscopio.blogspot.com`) V11.2.4
 
 > **Nota normativa:** Este documento se rige por la jerarquía, niveles (`[OBLIGATORIO]`, `[CONVENCIÓN]`, `[CONDICIONAL]`), estados de prueba, autorizaciones y escala `P0–P3` definidos en `nauscopio-debug-mirrors.md` (`GOV-01`–`GOV-10`).
 
@@ -187,6 +193,8 @@ La secuencia `válido → accesible → rastreable → indexable → indexado �
 `CONFIRMADO` (hecho respaldado por evidencia suficiente y verificable; una declaración oficial confirma que se publicó, no necesariamente la prestación declarada) · `OBSERVADO` (inspección directa) · `MEDIDO` (medición propia documentada) · `MEDIDO-EXT` (medición de tercero con instrumento/método/condiciones) · `REPORTADO-EXT` (declaración de fabricante o tercero sin verificación experimental o sin desglose completo) · `CALCULADO` (fórmula/entradas/unidades) · `SIMULADO` (modelo numérico/acústico con parámetros) · `PROBABLE` (inferencia consistente) · `HIPÓTESIS` (conjetura verificable) · `DEBATE` (posturas técnicas en conflicto) · `ND` (datos insuficientes).
 
 ## `CNT-03` Recálculo independiente y criterios por vertical `[OBLIGATORIO]`
+Para cualquier organismo, inspecciona esquema y muestra saneada. Ejecuta código para cifras y agregaciones. Comprueba clave completa, duplicados, ausencias, cobertura territorial y temporal, unidades, escalas, revisiones y provisionalidad. Contrasta series relacionadas según REG-32–34. Si una cifra clave procede de una secundaria porque no se pudo leer en la primaria, marca † y explica el motivo junto al dato.
+
 - **Regla transversal de recálculo:** recalcula **cada cifra derivada independientemente desde cero**, sin copiar el resultado del texto. Comprueba fórmula, entradas, hipótesis, unidades, redondeo y contraste; cuantifica cualquier discrepancia (especialmente márgenes en dB o tolerancias). Si faltan entradas suficientes, exige `ND`.
 - **Audio — Amplificadores:** audita potencia nominal vs limpia vs medida, `THD`/`THD+N`, impedancia de carga, banda, toma de medida, `Zout` y factor de amortiguamiento (`DF = Znom / Zout`), comportamiento ante carga reactiva, ruido de fondo, desempeño a baja potencia, dinámica y continuidad térmica/eléctrica. **Prohibido extrapolar potencia linealmente entre `4 / 6 / 8 Ω`**.
 - **Audio — Comparabilidad de medidas:** **prohibido comparar directamente cifras de `THD`, `THD+N`, potencia, `SNR` o factor de amortiguamiento (`DF`) cuando las condiciones de medida no sean equivalentes** (distinta carga, frecuencia, ancho de banda, ponderación o referencia de potencia). Se permiten comparaciones contextualizadas sin ranking engañoso, normalizaciones justificadas e interpolaciones dentro de curvas disponibles, indicando incertidumbre y etiqueta CALCULADO/SIMULADO cuando corresponda. No presentar estimaciones como mediciones ni extrapolar potencia linealmente.
@@ -234,8 +242,8 @@ Abre y cierra con el dictamen formal (`GOV-07`: `APTO` / `APTO CON RESERVAS` / `
 
 # NAUSCOPIO — Protocolo de traducción de informes técnicos
 
-**Versión:** TRA V1.0.1 · 30-11-2026  
-**Estado:** módulo integrado en las directivas maestras (`.agents/rules/nauscopio-translation.md`).  
+**Versión:** TRA V1.0.2 · 21-12-2026
+**Estado:** módulo integrado en las directivas maestras (`.agents/rules/nauscopio-translation.md`).
 **Ámbito:** informes técnicos y divulgativos de Nauscopio en Blogger; ES ↔ EN, catalán y otros idiomas. Aplicable a ChatGPT, Gemini, Codex y otras IA.
 
 ## TRA-01 — Gobernanza y alcance [OBLIGATORIO]
@@ -283,6 +291,8 @@ Aplicable en las fases 6 y 10 cuando exista un glosario o listado cuya ordenaci�
 - No reordenar secciones narrativas, referencias numeradas ni listas con orden causal, cronológico o funcional por el mero hecho de traducirlas.
 
 ## TRA-05 — Validación y control de regresiones
+En cada idioma reproduce las mismas entradas y límites de los simuladores. Compara resultados antes del formato y comprueba unidades, mensajes, navegación recíproca, descripciones SVG y JSON-LD. Aplica COD-08/REG-36 al exportar y tras publicar cuando proceda.
+
 
 Las comprobaciones de una categoría no sustituyen las de otra. Una igualdad de recuentos no demuestra que la traducción sea correcta.
 
@@ -327,9 +337,16 @@ Para cada comprobación registrar fecha, objeto/archivo/URL y versión, herramie
 
 ---
 
-# NAUSCOPIO — Orquestación y ejecución de agentes (OPS V1.7)
+# NAUSCOPIO — Orquestación y ejecución de agentes (OPS V1.8)
 
-12-12-2026. Complementa GOV, COD, CNT y TRA; no sustituye sus requisitos. GOV prevalece. No concede permisos adicionales.
+21-12-2026. Complementa GOV, COD, CNT y TRA; no sustituye sus requisitos. GOV prevalece. No concede permisos adicionales.
+
+Ruta de consulta por decisión
+
+- Alcance y permisos → OPS-02/03. Herramientas y agentes → OPS-01/07/09/16.
+- Reparto → OPS-03/14. Contexto → OPS-06/11/12/15.
+- Revisión → OPS-04. Aislamiento y privacidad → OPS-17 y GOV-10.
+- Regresiones → OPS-10. Comunicación, cierre y relevo → OPS-05/08/13.
 
 ## OPS-01 — Estrategia proporcional [OBLIGATORIO]
 
@@ -355,7 +372,7 @@ Informe por carril: estado (iniciado, bloqueado, entregado, verificado o rechaza
 
 ## OPS-06 — Contexto y eficiencia [OBLIGATORIO]
 
-Compartir únicamente contexto necesario; no enviar credenciales ni datos privados a terceros. Mantener AGENTS.md conciso; remitir a fuentes maestras, no duplicarlas. Segmentar trabajos extensos, mantener registro de cobertura y relevo; evitar compactaciones que pierdan requisitos. Usar paralelismo solo si aporta valor. Comprobar límites de herramientas y cuota; no prometer ejecución asíncrona si no existe mecanismo real. Ante bloqueo, completar fases independientes y declarar lo pendiente.
+Compartir únicamente contexto necesario; no enviar credenciales ni datos privados a terceros. Mantener AGENTS.md conciso; remitir a fuentes maestras, no duplicarlas. Para cobertura y relevo aplica OPS-11–13. Decide el paralelismo según OPS-01. Comprobar límites de herramientas y cuota; no prometer ejecución asíncrona si no existe mecanismo real. Ante bloqueo, completar fases independientes y declarar lo pendiente.
 
 ## OPS-07 — Adaptadores de plataforma [CONDICIONAL]
 
@@ -381,7 +398,7 @@ Reutilizar primero tools/audit_nauscopio.py, sus tests, COD, TRA y docs/regresio
 
 ## OPS-11 — Presupuesto de contexto [OBLIGATORIO]
 
-Cargar solo lo imprescindible; mantener `AGENTS.md` conciso y no pegar repositorios, historiales ni esquemas completos por defecto. Priorizar exactitud e integridad (`GOV-07`) sobre el ahorro.
+Aplica OPS-06 sin volcar repositorios, historiales ni esquemas completos por defecto. Priorizar exactitud e integridad (`GOV-07`) sobre el ahorro.
 
 ## OPS-12 — Lectura progresiva y cobertura [OBLIGATORIO]
 

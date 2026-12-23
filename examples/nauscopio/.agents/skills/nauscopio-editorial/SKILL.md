@@ -73,3 +73,5 @@ Si durante la edición aparece una discrepancia factual o matemática, separarla
 ## 6. Cierre y regla de suficiencia
 Entregar el diagnóstico (en revisión) o el resultado completo con resumen breve de qué cambió, por qué, qué se conservó, qué se validó y si afecta a espejos lingüísticos.
 **Regla de suficiencia:** detenerse cuando el encargo esté resuelto y validado. Si una revisión solo encuentra retoques cosméticos sin mejora identificable, recomendar conservar el texto (declarando aparte si la vigencia factual no se revisó). No abrir rondas extra sin motivo concreto. Una puntuación de un detector, por sí sola, no justifica reabrir el texto.
+
+En series estadísticas aplica CNT-03 y REG-32–34 antes de redactar. Conserva la marca † y su explicación cuando corresponda.

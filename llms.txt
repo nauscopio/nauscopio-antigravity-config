@@ -25,11 +25,13 @@
 - [Chat On Steroids R9](profiles/chat-on-steroids/README.md): AGENTS específico, [adaptador V1.6-R7](profiles/chat-on-steroids/.agents/skills/nauscopio-on-steroids/SKILL.md), cuatro referencias (incluida la política de modelos, cuota compartida y Persistent), [validador](profiles/chat-on-steroids/tools/README.md) y [validación pública](profiles/VALIDACION.md).
 - [Gemini web R1/R2](examples/nauscopio/README.md): perfiles global y Habilidad; no presumir acceso local.
 - [Codex R1.4 experimental](profiles/codex-r1.4/README.md): OPS V1.7, [perfil](profiles/codex-r1.4/AGENTS.override.md), [preflight y adaptador](profiles/codex-r1.4/.codex/nauscopio.py), [hooks](profiles/codex-r1.4/.codex/hooks.json), [manifiesto esencial](profiles/codex-r1.4/.codex/integrity.json), [validación](profiles/codex-r1.4/VALIDACION.md). Publicación documental con reservas; NO APTO para activación ni delegación (OPS-17 pendiente). No instalar ni confiar automáticamente.
-- [Codex R1.3 histórica](profiles/codex/README.md): perfil congelado (OPS V1.6), [AGENTS.override.md](profiles/codex/AGENTS.override.md), [hooks](profiles/codex/.codex/hooks.json), [adaptador](profiles/codex/.codex/nauscopio.py) y [pruebas offline](profiles/codex/pruebas/test_adaptador.py). Solo revisión v1 restringida; no activar en la raíz de distribución ni mezclar reglas con OPS V1.7.
+- [Codex R1.3 histórica](profiles/codex/README.md): perfil congelado (OPS V1.6), [AGENTS.override.md](profiles/codex/AGENTS.override.md), [hooks](profiles/codex/.codex/hooks.json), [adaptador](profiles/codex/.codex/nauscopio.py) y [pruebas offline](profiles/codex/pruebas/test_adaptador.py). Solo revisión v1 restringida; no activar en la raíz de distribución ni mezclar reglas entre perfiles ni con el núcleo OPS V1.8.
 
 ## Núcleo común de Nauscopio (`examples/nauscopio/`)
 - [Experimentación controlada](examples/nauscopio/.agents/skills/controlled-experiment/SKILL.md) y [control de series del INE](examples/nauscopio/tools/README.md#series-territoriales-del-ine).
-- [GOV](examples/nauscopio/.agents/rules/nauscopio-debug-mirrors.md) siempre; [COD](examples/nauscopio/.agents/rules/nauscopio-audit-code.md) técnica; [CNT](examples/nauscopio/.agents/rules/nauscopio-audit-content.md) contenido; [TRA](examples/nauscopio/.agents/rules/nauscopio-translation.md) traducción; [OPS](examples/nauscopio/.agents/rules/nauscopio-agent-orchestration.md) coordinación. GOV/COD/CNT V11.2.3, TRA V1.0.1, OPS V1.7.
+- [GOV](examples/nauscopio/.agents/rules/nauscopio-debug-mirrors.md) siempre; [COD](examples/nauscopio/.agents/rules/nauscopio-audit-code.md) técnica; [CNT](examples/nauscopio/.agents/rules/nauscopio-audit-content.md) contenido; [TRA](examples/nauscopio/.agents/rules/nauscopio-translation.md) traducción; [OPS](examples/nauscopio/.agents/rules/nauscopio-agent-orchestration.md) coordinación. GOV/COD/CNT V11.2.4, TRA V1.0.2, OPS V1.8.
+- [Portable R3 V11.2.4](examples/nauscopio/NAUSCOPIO-Directivas-IA-V11.2.4-R3.md) e [instrucciones de Gemini web](examples/nauscopio/NAUSCOPIO-Gemini-Instrucciones-V11.2.4-R2.txt). El [R5 para ChatGPT](profiles/chatgpt/Directivas-portables-R5.md) es idéntico al R3. Carga una sola copia.
+- [Paridad documental](examples/nauscopio/docs/paridad-documental.md) con `--pair-numbers` y `--strict-pair` en el núcleo y en Chat On Steroids.
 - [Regresiones](examples/nauscopio/docs/regresiones.md): casos técnicos y privacidad, según tarea.
 - [examples/nauscopio/AGENTS.md](examples/nauscopio/AGENTS.md): Reglas ligeras de proyecto (prevalecen sobre las globales).
 - [examples/nauscopio/DESIGN.md](examples/nauscopio/DESIGN.md): Identidad visual V1.1.0 en YAML + Markdown (tokens claro/oscuro/impresión, contraste AA, componentes `#p52-report`).
@@ -43,6 +45,7 @@
 
 - [Traducción](examples/nauscopio/.agents/skills/nauscopio-translate/SKILL.md), [auditoría](examples/nauscopio/.agents/skills/nauscopio-audit-report/SKILL.md) y [release](examples/nauscopio/.agents/skills/nauscopio-release/SKILL.md): solo según alcance autorizado.
 
+- [REG-36 y Acorn](examples/nauscopio/tools/README.md#reg-36-en-html) para detectar caracteres vulnerables en scripts de Blogger. La comprobación de algunos bloques requiere Node.js incluso sin `--check-js`.
 - [Sincronización documental](examples/nauscopio/tools/check_config_sync.py): verifica portables, espejos e inventario público sin escritura.
 - [Procedencia de la skill Google](global/skills/gemini-frontend-design/PROVENANCE.md): atribución y licencia de terceros.
 

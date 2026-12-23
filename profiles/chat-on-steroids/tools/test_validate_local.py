@@ -37,6 +37,29 @@ class LocalIntegration(unittest.TestCase):
             code = local.main([str(a) for a in args])
         return code, out.getvalue()
 
+    def test_pair_options_require_second_file(self):
+        for flag in ("--pair-numbers", "--strict-pair"):
+            self.assertEqual(self.command("a.html", flag)[0], 2)
+
+    def test_no_silent_fallback_for_older_engine(self):
+        with patch.object(local, "PAIR_CONTROLS", False):
+            for flag in ("--pair-numbers", "--strict-pair"):
+                code, output = self.command("a.html", "--pair", "b.html", flag)
+                self.assertEqual(code, 2)
+                self.assertIn("no admite", output)
+
+    def test_pair_number_cli(self):
+        es = self.write('<html lang="es"><p>10 W</p></html>', "es.html")
+        en = self.write('<html lang="en"><p>90 W</p></html>', "en.html")
+        self.assertEqual(self.command(es, "--pair", en)[0], 0)
+        code, output = self.command(es, "--pair", en, "--pair-numbers")
+        if local.PAIR_CONTROLS:
+            self.assertEqual(code, 1)
+            self.assertIn("cifras", output)
+        else:
+            self.assertEqual(code, 2)
+            self.assertIn("no admite", output)
+
     def test_pair_graph_version_and_locale(self):
         def doc(lang, ver):
             return ('<div id="p52-report" lang="' + lang + '"><h1>Informe</h1>'
@@ -66,6 +89,22 @@ class LocalIntegration(unittest.TestCase):
             self.assertIn(token, details)
         self.write(base.read_text(encoding="utf-8") + '<p id="b">B</p>')
         self.assertEqual(self.command(updated, '--base', base)[0], 0)
+
+    def test_base_api_and_blogger_diagnostics(self):
+        primary = self.write('<p id="x">Actual</p><script>/* € */ void 0;</script>')
+        base = self.write('<p id="x">Anterior</p><script>const s = "€";</script>', 'base.html')
+        with patch.object(local.master, 'inspect_html', wraps=local.master.inspect_html) as inspect:
+            findings = local.compare_base(primary, base)
+        code, output = self.command(primary, '--base', base)
+        if hasattr(local.master, 'REG36_SCRIPT'):
+            self.assertEqual([call.args[0] for call in inspect.call_args_list], [primary, base])
+            self.assertTrue(any("Base no válida: REG-36" in item for item in findings), findings)
+            self.assertEqual(code, 1, output)
+            self.assertEqual(output.count("AVISO REG-36"), 1, output)
+            self.assertEqual(output.count("CONSERVACIÓN: Base no válida: REG-36"), 1, output)
+        else:
+            self.assertEqual(findings, [])
+            self.assertEqual(code, 0, output)
 
     def test_module_and_other_types_are_checked_without_running(self):
         marker = self.folder / "must-not-exist"

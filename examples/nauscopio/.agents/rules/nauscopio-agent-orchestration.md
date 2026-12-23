@@ -1,11 +1,18 @@
 ---
 trigger: model_decision
-description: OPS V1.7: coordinación proporcional de agentes, carriles sin solape, verificación independiente y flujos reutilizables para Nauscopio. Activar en tareas complejas, multiarchivo, traducciones extensas y auditorías.
+description: "OPS V1.8: coordinación proporcional de agentes, carriles sin solape, verificación independiente y flujos reutilizables para Nauscopio. Activar en tareas complejas, multiarchivo, traducciones extensas y auditorías."
 ---
 
-# NAUSCOPIO — Orquestación y ejecución de agentes (OPS V1.7)
+# NAUSCOPIO — Orquestación y ejecución de agentes (OPS V1.8)
 
-12-12-2026. Complementa GOV, COD, CNT y TRA; no sustituye sus requisitos. GOV prevalece. No concede permisos adicionales.
+21-12-2026. Complementa GOV, COD, CNT y TRA; no sustituye sus requisitos. GOV prevalece. No concede permisos adicionales.
+
+Ruta de consulta por decisión
+
+- Alcance y permisos → OPS-02/03. Herramientas y agentes → OPS-01/07/09/16.
+- Reparto → OPS-03/14. Contexto → OPS-06/11/12/15.
+- Revisión → OPS-04. Aislamiento y privacidad → OPS-17 y GOV-10.
+- Regresiones → OPS-10. Comunicación, cierre y relevo → OPS-05/08/13.
 
 ## OPS-01 — Estrategia proporcional [OBLIGATORIO]
 
@@ -31,7 +38,7 @@ Informe por carril: estado (iniciado, bloqueado, entregado, verificado o rechaza
 
 ## OPS-06 — Contexto y eficiencia [OBLIGATORIO]
 
-Compartir únicamente contexto necesario; no enviar credenciales ni datos privados a terceros. Mantener AGENTS.md conciso; remitir a fuentes maestras, no duplicarlas. Segmentar trabajos extensos, mantener registro de cobertura y relevo; evitar compactaciones que pierdan requisitos. Usar paralelismo solo si aporta valor. Comprobar límites de herramientas y cuota; no prometer ejecución asíncrona si no existe mecanismo real. Ante bloqueo, completar fases independientes y declarar lo pendiente.
+Compartir únicamente contexto necesario; no enviar credenciales ni datos privados a terceros. Mantener AGENTS.md conciso; remitir a fuentes maestras, no duplicarlas. Para cobertura y relevo aplica OPS-11–13. Decide el paralelismo según OPS-01. Comprobar límites de herramientas y cuota; no prometer ejecución asíncrona si no existe mecanismo real. Ante bloqueo, completar fases independientes y declarar lo pendiente.
 
 ## OPS-07 — Adaptadores de plataforma [CONDICIONAL]
 
@@ -57,7 +64,7 @@ Reutilizar primero tools/audit_nauscopio.py, sus tests, COD, TRA y docs/regresio
 
 ## OPS-11 — Presupuesto de contexto [OBLIGATORIO]
 
-Cargar solo lo imprescindible; mantener `AGENTS.md` conciso y no pegar repositorios, historiales ni esquemas completos por defecto. Priorizar exactitud e integridad (`GOV-07`) sobre el ahorro.
+Aplica OPS-06 sin volcar repositorios, historiales ni esquemas completos por defecto. Priorizar exactitud e integridad (`GOV-07`) sobre el ahorro.
 
 ## OPS-12 — Lectura progresiva y cobertura [OBLIGATORIO]
 

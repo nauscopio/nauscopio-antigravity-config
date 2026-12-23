@@ -1,6 +1,7 @@
 """Comprobaciones estáticas de archivos locales de Nauscopio, sin red."""
 
 import argparse
+import hashlib
 from collections import Counter
 from html.parser import HTMLParser
 from html import unescape
@@ -295,6 +296,7 @@ class HtmlChecksParser(HTMLParser):
         self.svg_count = 0
         self.style_count = 0
         self.external_scripts = 0
+        self.blogger_notes = []
         self.in_script = False
         self.in_style = False
         self.in_json_ld = False
@@ -304,6 +306,7 @@ class HtmlChecksParser(HTMLParser):
         self.json_ld_chunks = []
         self.js_chunks = []
         self.inline_js_blocks = []
+        self._checked_js = 0
         self.style_chunks = []
         self.style_line = 0
         self.anchor_targets = []
@@ -317,6 +320,11 @@ class HtmlChecksParser(HTMLParser):
         self.versions = set()
         self.root_lang = None
         self.h1_count = 0
+
+    def close(self):
+        super().close()
+        check_blogger_blocks(self.inline_js_blocks[self._checked_js:], self.checks.findings, self.blogger_notes)
+        self._checked_js = len(self.inline_js_blocks)
 
     def _add_html_lang(self, value):
         if isinstance(value, str) and value.strip():
@@ -434,6 +442,7 @@ class HtmlChecksParser(HTMLParser):
                 else:
                     try:
                         obj = json.loads(raw, parse_constant=_reject_json_constant)
+                        check_blogger_json(raw, obj, self.script_line, self.checks.findings)
                         if not isinstance(obj, (dict, list)):
                             self.checks.findings.append(f"COD-07: raíz JSON-LD no es un objeto ni lista de objetos (L{self.script_line})")
                         else:
@@ -507,6 +516,84 @@ class HtmlChecksParser(HTMLParser):
             )
 
 
+# REG-36. Never evaluate scripts supplied by a page.
+ENTITY = re.compile(r"&#(?:0*(?:8364|8217)|x0*(?:20ac|2019));", re.I)
+ESCAPED_TEXT = re.compile(r"\\u(?:(?:20ac|2019)|\{0*(?:20ac|2019)\})", re.I)
+
+
+def exposed(text):
+    return "€" in text or "’" in text or bool(ENTITY.search(text))
+
+
+def check_blogger_json(raw, obj, line, findings):
+    stack = [obj]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            stack.extend(item.keys())
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+        elif isinstance(item, str) and (ENTITY.search(item) or ESCAPED_TEXT.search(item)):
+            findings.append(f"REG-36: entidad o escape literal en JSON-LD interpretado (L{line})")
+            return
+    if exposed(raw):
+        findings.append(f"REG-36: símbolo sin proteger en JSON-LD (L{line})")
+
+
+REG36_SCRIPT = Path(__file__).resolve().with_name("reg36.mjs")
+ACORN_JS = REG36_SCRIPT.parent / "vendor/acorn-8.19.2/acorn.mjs"
+ACORN_SHA256 = "7ae995d30aa3613cc5a97642bd65b6fe9416aca8c1f4d2f66bd73b1376360040"
+REG36_DIAGNOSTICS = {
+    "raw": "REG-36: símbolo o entidad en cadena JS",
+    "decoded": "REG-36: entidad o escape literal en cadena JS interpretada",
+    "review": "AVISO REG-36: revisar comentario, expresión regular o plantilla etiquetada",
+    "syntax": "SIN ACCESO: REG-36 no pudo analizar la sintaxis JS",
+    "incomplete": "SIN ACCESO: análisis JS de REG-36 incompleto",
+}
+
+
+def check_blogger_blocks(blocks, findings, notes):
+    """Parse relevant inline scripts in one local Node process per document."""
+    pending = [(module, line, code) for module, line, code in blocks if exposed(code) or "\\" in code]
+    if not pending:
+        return
+    node = shutil.which("node")
+    if not node:
+        findings.append("SIN ACCESO: REG-36 requiere Node en PATH para analizar estas cadenas JS")
+        return
+    payload = {
+        "blocks": [(module, code) for module, _, code in pending],
+        "entity": ENTITY.pattern,
+        "escaped": ESCAPED_TEXT.pattern,
+    }
+    try:
+        if hashlib.sha256(ACORN_JS.read_bytes()).hexdigest() != ACORN_SHA256:
+            findings.append("SIN ACCESO: huella incorrecta de Acorn para REG-36")
+            return
+        proc = subprocess.run(
+            [node, str(REG36_SCRIPT)], input=json.dumps(payload).encode("ascii"),
+            capture_output=True, timeout=15, check=True,
+        )
+        results = json.loads(proc.stdout)
+        if (not isinstance(results, list) or len(results) != len(pending)
+                or any(not isinstance(s, str) or (s != "ok" and s not in REG36_DIAGNOSTICS)
+                       for s in results)):
+            raise ValueError("invalid REG-36 response")
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as err:
+        findings.append(f"SIN ACCESO: analizador JS de REG-36 ({type(err).__name__})")
+        return
+    for (_, line, _), status in zip(pending, results):
+        if status != "ok":
+            target = notes if status == "review" else findings
+            target.append(f"{REG36_DIAGNOSTICS[status]} (L{line})")
+
+
+def check_blogger_js(code, line, findings, notes, *, is_module=False):
+    """Single-block entry point for callers that do not parse a full HTML page."""
+    check_blogger_blocks([(is_module, line, code)], findings, notes)
+
+
 def check_js_syntax(blocks, findings):
     """Comprueba sintaxis JS vía stdin sin ejecutar el código del candidato."""
     if not blocks:
@@ -543,7 +630,342 @@ def check_js_syntax(blocks, findings):
                 findings.append(f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{line}")
 
 
-def inspect_html(path, *, check_js=False, notes=None):
+# Integridad documental opcional. Se trabaja sobre el texto ya leído por inspect_html.
+_VERSION = re.compile(r"(?i)\b(?:v(?=\d)|(?<!\d\s)v(?:ersion|ersión|ersió)?\.?\s*)(\d+(?:\.\d+)*(?:-[a-z]{2})?)\b")
+_QUANTITY = re.compile(
+    r"(?<![\w.])(?P<sign>[+−-]?)(?:(?P<currency>[€$£])\s*)?"
+    r"(?P<number>\d+(?:[.,]\d+|[ \u00a0\u202f]\d{3}(?!\d))*)"
+    r"(?P<exponent>[eE][+−-]?\d+)?"
+    r"(?:\s*(?P<unit>°[CF]|[%‰€$£Ω°]|(?:[kMGTmunµμ]?m(?:[²³]|/(?:h|s²?))|"
+    r"[kMGTmunµμ]?(?:Hz|Wh|W|V|A|F|H|s|m|g|J|Ω|B|Pa)|"
+    r"dB(?:A|FS|V|m)?|ppm|EUR|USD|GBP|p\.p\.)(?!\w|['’]\w)))?"
+)
+_GEOMETRY = set("viewbox d points x y x1 y1 x2 y2 cx cy r rx ry width height transform "
+                "pathlength preserveaspectratio data-value data-series data-scale".split())
+_MARKERS = {"formula", "equation", "ecuacion", "ecuación", "math", "katex", "fórmula"}
+
+
+_SCALE = re.compile(
+    r"(?i)\s+(?:millions?|mill[oó]n(?:es)?|milions?)\b"
+    r"(?:\s+(?:de\s+)?(?P<coin>euros?\b|EUR\b|USD\b|GBP\b|[€$£]))?"
+)
+_EURO = re.compile(r"(?i)\s+euros?\b")
+_DECADES = {
+    "es": ("años", "veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa"),
+    "ca": ("anys", "vint trenta quaranta cinquanta seixanta setanta vuitanta noranta"),
+    "en": ("the", "twenties thirties forties fifties sixties seventies eighties nineties"),
+}
+_DECADE_WORDS = {
+    lang: (re.compile(r"(?i)\b" + prefix + r"\s+(" + "|".join(words.split()) + r")\b"),
+           dict(zip(words.split(), range(20, 100, 10))))
+    for lang, (prefix, words) in _DECADES.items()
+}
+_HEADING_NUMBER = re.compile(r"^(\d+(?:\.\d+)+)\.\s+(?=[¿¡«“]*[^\W\d_])")
+_HIDDEN_STYLE = re.compile(
+    r"(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))"
+    r"\s*(?:!\s*important\s*)?(?:;|$)"
+)
+
+
+def _quantities(text, lang):
+    """Normaliza decimales y agrupaciones válidas sin redondear a coma flotante."""
+    decimal, group = (".", ",") if lang == "en" else (",", ".")
+    for match in _QUANTITY.finditer(text):
+        raw = "".join(match["number"].split())
+        whole, sep, fraction = raw.partition(decimal)
+        if re.fullmatch(r"\d{1,3}(?:" + re.escape(group) + r"\d{3})+", whole):
+            whole = whole.replace(group, "")
+        if whole.isdigit() and (not sep or fraction.isdigit()):
+            raw = (whole.lstrip("0") or "0") + ("." + fraction.rstrip("0")).rstrip(".")
+        unit = match["currency"] or match["unit"] or ""
+        unit = {"EUR": "€", "USD": "$", "GBP": "£"}.get(unit, unit).replace("μ", "µ")
+        # Una década en inglés no representa tiempo en segundos.
+        if (lang == "en" and unit == "s" and match.start("unit") == match.end("number")
+                and re.fullmatch(r"[12]\d{2}0", match["number"])
+                and re.search(r"(?i)\b(?:the|in|early|late|mid|during|that)[ -]+$", text[:match.start()])):
+            unit = "decade"
+        scale = _SCALE.match(text, match.end())
+        if scale:
+            if scale["coin"] and not unit:
+                coin = scale["coin"].upper()
+                unit = {"EURO": "€", "EUROS": "€", "EUR": "€", "USD": "$", "GBP": "£"}.get(coin, coin)
+            unit += "×10^6"
+        elif not unit and _EURO.match(text, match.end()):
+            unit = "€"
+        exponent = (match["exponent"] or "").lower().replace("−", "-")
+        yield match["sign"].replace("−", "-") + raw + exponent, unit
+
+
+def _numbers(text, lang, tag):
+    # Un epígrafe 3.10. no es el decimal inglés 3.1.
+    if tag in ("li", "h1", "h2", "h3", "h4", "h5", "h6"):
+        label = _HEADING_NUMBER.match(text)
+        if label:
+            return ((label[1], "epígrafe"), *tuple(_quantities(text[label.end():], lang)))
+    values = tuple(_quantities(text, lang))
+    if tag == "p" and lang in _DECADE_WORDS and _DECADE_WORDS[lang][0].search(text):
+        pattern, decades = _DECADE_WORDS[lang]
+        # Solo inferir el siglo cuando lo delimitan varias fechas del párrafo.
+        years = {n for n, u in values if not u and re.fullmatch(r"[12]\d{3}", n)}
+        centuries = {y[:2] for y in years}
+        if len(years) > 1 and len(centuries) == 1:
+            century = next(iter(centuries))
+            values += tuple((century + str(decades[m[1].lower()]), "decade")
+                            for m in pattern.finditer(text))
+    if tag == "p" and any(u == "decade" for _, u in values):
+        values = tuple(sorted(values, key=lambda x: x[1] == "decade"))
+    # En prosa, la fecha puede preceder o seguir al importe. Mantener el
+    # orden de las series, las tablas y las fórmulas, incluso con unidades.
+    if tag == "p" and "=" not in text and "\n" not in text:
+        years = [i for i, (n, u) in enumerate(values) if not u and re.fullmatch(r"[12]\d{3}", n)]
+        money = [i for i, (_, u) in enumerate(values) if u.startswith(("€", "$", "£"))]
+        if years and len(money) == 1 and money[0] == years[0] + 1:
+            i = years[0]
+            values = values[:i] + (values[i + 1], values[i]) + values[i + 2:]
+    return values
+
+
+def _formula(text, lang):
+    compact = re.sub(r"\s+", "", text).replace("−", "-")
+    if lang != "en":
+        compact = re.sub(r"(?<=\d),(?=\d)", ".", compact)
+    return compact
+
+
+def _split_explanation(text):
+    """Una coma dentro de max(V, I) no da comienzo a la explicación."""
+    depth = 0
+    for i, char in enumerate(text):
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth = max(0, depth - 1)
+        elif not depth and char in ".,;" and text[i + 1:i + 2].isspace():
+            return [text[:i], text[i + 1:]]
+    return [text]
+
+
+class _Document(HTMLParser):
+    """Inventario por bloque, con líneas para localizar la primera diferencia de cada tipo."""
+
+    def __init__(self, text, lang, strict):
+        super().__init__()
+        self.lang = lang
+        self.strict = strict
+        self.section = 0
+        self.stack = []
+        self.biblio_depths = set()
+        self.visible_versions = {}
+        self.hidden_depth = None
+        self.filled_cells = set()
+        self.math_depth = 0
+        self.items = {}
+        self.versions = {}
+        # HTML permite omitir body. Conservar también el texto sin bloque padre.
+        self.loose_text = []
+        self.loose_line = None
+        self.feed(text)
+        self.close()
+        self._flush_loose_text()
+
+    def _flush_loose_text(self):
+        if self.loose_line is not None:
+            values = _numbers("".join(self.loose_text).strip(), self.lang, "body")
+            if values:
+                self.record("cifras/unidades", ("body", values), self.loose_line)
+        self.loose_text.clear()
+        self.loose_line = None
+
+    def record(self, kind, value, line):
+        if self.strict or kind == "cifras/unidades":
+            self.items.setdefault(kind, []).append(((self.section, value), line))
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: v or "" for k, v in attrs}
+        line = self.getpos()[0]
+        classes = set(a.get("class", "").lower().split())
+        if (self.stack and self.stack[-1][1] == "omit") or tag in ("template", "script", "style"):
+            if tag not in VOID_TAGS:
+                self.stack.append((tag, "omit", line, []))
+            return
+        # Los paneles ocultos pueden abrirse. Solo se excluyen al acreditar versiones.
+        if self.hidden_depth is None and tag not in VOID_TAGS and (
+                "hidden" in a or _HIDDEN_STYLE.search(a.get("style", ""))):
+            self.hidden_depth = len(self.stack) + 1
+            for _, parts in self.visible_versions.values():
+                parts.append(" ")
+        if tag == "br":
+            self.handle_data("\n")
+        if tag in ("img", "svg", "math", "video", "audio", "canvas"):
+            self._fill_cell()
+        role = None
+        if tag == "math" or classes & _MARKERS:
+            role = "formula"
+        elif tag in ("p", "td", "th", "li", "dt", "dd", "figcaption", "text", "summary",
+                     "h1", "h2", "h3", "h4", "h5", "h6", "div", "section", "article", "body"):
+            role = "text"
+        if role or "badge" in classes or tag in ("header", "footer", "details", "aside"):
+            self._flush_loose_text()
+        if tag in ("section", "details", "aside", "article"):
+            self.section += 1
+        if tag not in VOID_TAGS:
+            if role or "badge" in classes or tag in ("header", "footer"):
+                for _, parts in self.visible_versions.values():
+                    parts.append(" ")
+            if tag in ("header", "footer") or "badge" in classes:
+                # Una insignia dentro del pie nunca acredita también la cabecera.
+                region = "footer" if tag == "footer" or any(
+                    t == "footer" for t, *_ in self.stack) else "header"
+                self.visible_versions[len(self.stack) + 1] = (region, [])
+                role = role or "text"
+            if tag == "math":
+                self.math_depth += 1
+            if self.math_depth:
+                self.record("fórmula MathML", tag, line)
+            self.stack.append((tag, role, line, []))
+        if tag in ("article", "section", "aside", "details", "summary", "p", "figure", "table", "svg",
+                   "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd"):
+            self.record("estructura", (tag, a.get("id")), line)
+        if tag in ("table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "col"):
+            self.record("tabla", (tag, a.get("id"), a.get("rowspan", "1"),
+                                  a.get("colspan", "1"), a.get("scope")), line)
+        if tag == "svg" or (tag in ("path", "rect", "circle", "ellipse", "polygon", "polyline",
+                                    "g", "line", "use", "text", "image") and
+                            any(t == "svg" for t, *_ in self.stack)):
+            self.record("geometría SVG", (tag, a.get("id"), tuple(sorted(
+                (k, " ".join(v.split())) for k, v in a.items() if k in _GEOMETRY))), line)
+        if tag == "cite" or a.get("role") in ("doc-biblioentry", "doc-biblioref"):
+            self.record("bibliografía", (tag, a.get("id")), line)
+        if tag == "a":
+            href = a.get("href", "")
+            if href.startswith("#"):
+                self.record("cita o enlace interno", unquote(href), line)
+            elif href and a.get("id") != "p52-lang-toggle" and (
+                "doi.org/" in href.lower() or any(t == "cite" for t, *_ in self.stack)
+                or a.get("role") in ("doc-biblioref", "doc-biblioentry") or self.biblio_depths
+            ):
+                self.record("bibliografía", href, line)
+        if tag not in VOID_TAGS and (a.get("role") in ("doc-bibliography", "doc-biblioentry", "doc-biblioref") or re.search(
+            r"(?:^|[\s_-])(?:bibliograf\w*|references|refs|sources|fuentes|ref\d+)(?:$|[\s_-])",
+            (a.get("id", "") + " " + a.get("class", "")).lower()
+        )):
+            self.biblio_depths.add(len(self.stack))
+
+    def _fill_cell(self):
+        for depth in range(len(self.stack), 0, -1):
+            if self.stack[depth - 1][0] in ("td", "th"):
+                self.filled_cells.add(depth)
+                break
+
+    def handle_data(self, data):
+        if self.stack and self.stack[-1][1] == "omit":
+            return
+        if data.strip():
+            self._fill_cell()
+        if self.hidden_depth is None:
+            for _, chunks in self.visible_versions.values():
+                chunks.append(data)
+        if self.math_depth and data.strip():
+            self.record("fórmula MathML", ("texto", _formula(data, self.lang)), self.getpos()[0])
+        # La fórmula abarca también el texto de sus bloques descendientes.
+        collected = False
+        for _, role, _, chunks in reversed(self.stack):
+            if role == "formula" or (role == "text" and not collected):
+                chunks.append(data)
+                collected = True
+        if not collected and not any(t in ("head", "title") for t, *_ in self.stack):
+            if self.loose_line is None and data.strip():
+                self.loose_line = self.getpos()[0]
+            self.loose_text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in VOID_TAGS or not self.stack or self.stack[-1][0] != tag:
+            return  # El validador individual informa de etiquetas mal anidadas.
+        depth = len(self.stack)
+        if self.hidden_depth == depth:
+            self.hidden_depth = None
+        self.biblio_depths.discard(depth)
+        _, role, line, chunks = self.stack.pop()
+        if role == "omit":
+            return
+        if self.math_depth:
+            self.record("fórmula MathML", "/" + tag, line)
+            if tag == "math":
+                self.math_depth -= 1
+        version_block = depth in self.visible_versions
+        if version_block:
+            region, parts = self.visible_versions.pop(depth)
+            for match in _VERSION.finditer("".join(parts)):
+                self.versions.setdefault(region, set()).add(match[1])
+        if role:
+            for _, parts in self.visible_versions.values():
+                parts.append(" ")
+        if tag in ("td", "th"):
+            self.record("tabla", depth in self.filled_cells, line)
+            self.filled_cells.discard(depth)
+        if tag in ("section", "article", "details", "aside", "ul", "ol", "dl"):
+            self._flush_loose_text()
+            self.record("estructura", "/" + tag, line)
+            if tag in ("section", "article", "details", "aside"):
+                self.section += 1
+        if tag in ("table", "tr", "thead", "tbody", "tfoot"):
+            self.record("tabla", "/" + tag, line)
+        text = "".join(chunks).strip()
+        if role == "formula":
+            self.record("fórmula", _formula(text, self.lang), line)
+        elif role == "text":
+            if re.fullmatch(r"\w+(?:\([^=]*\))?\s*=[^=]+", text):
+                # Si el bloque incluye una explicación traducible, conservar los
+                # operadores de la expresión inicial. Las cifras se cotejan aparte.
+                parts = _split_explanation(text)
+                prose = re.search(r"\b[^\W\d_]{3,}\s+[^\W\d_]{3,}\b", text)
+                if prose and len(parts) > 1 and not re.search(
+                        r"\b[^\W\d_]{3,}\s+[^\W\d_]{2,}\b", parts[0]):
+                    signature = _formula(parts[0], self.lang)
+                elif (prose and len(parts) > 1) or re.match(
+                        r"(?:[^\W\d_]{3,}\s*=\s*\d+\s+·\s+[^\W\d_]{3,}|\d+[x×]\s*=\s*[^\W\d_]{3,}\s)", text):
+                    signature = tuple(re.findall(r"[=+*/×÷·^<>≤≥±-]", parts[0].replace("−", "-")))
+                else:
+                    signature = _formula(text, self.lang)
+                self.record("fórmula", signature, line)
+        if role in ("text", "formula"):
+            if self.visible_versions or version_block:
+                text = _VERSION.sub(" ", text)
+            values = _numbers(text, self.lang, tag)
+            if values or tag in ("td", "th") or (self.strict and tag == "p"):
+                self.record("cifras/unidades", (tag, values), line)
+
+
+def _document_diff(name_a, a, name_b, b, strict):
+    findings = []
+    left, right = a["document"], b["document"]
+    for kind in sorted(left.items.keys() | right.items.keys()):
+        x, y = left.items.get(kind, []), right.items.get(kind, [])
+        for i in range(max(len(x), len(y))):
+            if i >= len(x) or i >= len(y) or x[i][0] != y[i][0]:
+                la = f"L{x[i][1]}" if i < len(x) else "ausente"
+                lb = f"L{y[i][1]}" if i < len(y) else "ausente"
+                findings.append(f"TRA-05: {kind}, elemento {i+1} ({name_a} {la}, {name_b} {lb})")
+                break
+    if strict:
+        for name, meta in ((name_a, a), (name_b, b)):
+            if meta["json_ld_incomplete"]:
+                findings.append(f"SIN ACCESO: versión JSON-LD incompleta en {name}")
+                continue
+            versions = {re.sub(r"(?i)^v\.?\s*", "", v) for v in meta["versions"]}
+            if not versions:
+                findings.append(f"TRA-05: falta versión JSON-LD en {name}")
+            visible = meta["document"].versions
+            for role, values in (("cabecera", visible.get("header", set())),
+                                 ("pie", visible.get("footer", set()))):
+                if not values:
+                    findings.append(f"TRA-05: falta versión de {role} en {name}")
+                elif values != versions or len(values) != 1:
+                    findings.append(f"TRA-05: versión de {role} distinta o ambigua respecto a JSON-LD en {name}")
+    return findings
+
+
+def inspect_html(path, *, check_js=False, notes=None, strict_pair=False, pair_numbers=False):
     checks = SvgChecks()
     text = path.read_text(encoding="utf-8-sig")
     if not text.strip():
@@ -553,6 +975,8 @@ def inspect_html(path, *, check_js=False, notes=None):
     parser.feed(text)
     parser.close()
     parser.finalize()
+    if notes is not None:
+        notes.extend(f"{path.name}: {msg}" for msg in parser.blogger_notes)
     if parser.svg_depth:
         checks.findings.append("SVG en HTML sin cierre")
     if check_js:
@@ -574,6 +998,10 @@ def inspect_html(path, *, check_js=False, notes=None):
         "languages": languages,
         "versions": set(parser.versions),
     }
+    if strict_pair or pair_numbers:
+        lang = next(iter(languages)) if len(languages) == 1 else None
+        meta["document"] = _Document(text, lang, strict_pair)
+        meta["strict_pair"] = strict_pair
     return checks.results(), meta
 
 
@@ -624,24 +1052,34 @@ def _diff_pair_meta(name_a, meta_a, name_b, meta_b):
                 f"TRA-01: versión distinta o ausente ({sorted(meta_a['versions'])} frente a {sorted(meta_b['versions'])})"
             )
 
+    if "document" in meta_a and "document" in meta_b:
+        pair_findings.extend(_document_diff(name_a, meta_a, name_b, meta_b, meta_a["strict_pair"]))
     return sanitize_findings(pair_findings)
 
 
-def compare_pair(path_a, path_b, *, check_js=False, notes=None):
+def compare_pair(path_a, path_b, *, check_js=False, notes=None, strict_pair=False, pair_numbers=False):
     """Comprueba paridad estructural básica entre dos ediciones HTML (p. ej. ES/EN)."""
-    findings_a, meta_a = inspect_html(path_a, check_js=check_js, notes=notes)
-    findings_b, meta_b = inspect_html(path_b, check_js=check_js, notes=notes)
+    options = dict(check_js=check_js, notes=notes, strict_pair=strict_pair, pair_numbers=pair_numbers)
+    findings_a, meta_a = inspect_html(path_a, **options)
+    findings_b, meta_b = inspect_html(path_b, **options)
     return findings_a, findings_b, _diff_pair_meta(path_a.name, meta_a, path_b.name, meta_b)
 
 
-def compare_base(current_path, base_path, *, strict=False):
+def compare_base(current_path, base_path, *, strict=False, inspected=None):
     """Detecta pérdidas de IDs, scripts, estilos o cambio de idioma respecto a una base previa."""
     try:
         if current_path.resolve() == base_path.resolve():
             return ["COD-03: --base apunta al mismo archivo que el candidato"]
     except OSError:
         pass
-    _, current = inspect_html(current_path)
+    # La CLI ya intentó leer el candidato. Solo la llamada independiente
+    # debe inspeccionarlo aquí. Una lectura fallida no se repite.
+    if inspected is None:
+        _, current = inspect_html(current_path)
+    elif current_path in inspected:
+        current = inspected[current_path]
+    else:
+        return ["SIN ACCESO: cotejo incompleto"]
     base_findings, base = inspect_html(base_path)
     findings = [
         f"SIN ACCESO: base incompleta ({item})" if item.startswith("SIN ACCESO") else f"Base no válida: {item}"
@@ -747,7 +1185,12 @@ def main(argv=None):
     parser.add_argument("--pair", type=Path, help="Archivo HTML hermano (p. ej. edición EN) para comprobar paridad estructural")
     parser.add_argument("--base", type=Path, help="Archivo HTML anterior del mismo idioma para detectar pérdidas")
     parser.add_argument("--strict-base", action="store_true", help="Con --base, exigir también no reducir el número de bloques JS/style")
+    parser.add_argument("--strict-pair", action="store_true", help="Con --pair, cotejar integridad documental, cifras y versiones")
+    parser.add_argument("--pair-numbers", action="store_true", help="Con --pair, añadir solo el cotejo de cifras y unidades")
     args = parser.parse_args(argv)
+    if (args.strict_pair or args.pair_numbers) and not args.pair:
+        print("--strict-pair y --pair-numbers requieren --pair.", file=sys.stderr)
+        return 2
     if args.strict_base and not args.base:
         print("--strict-base requiere --base.", file=sys.stderr)
         return 2
@@ -774,34 +1217,31 @@ def main(argv=None):
             print(f"{label}: {finding}", file=sys.stderr)
 
     for path in args.files:
+        metas = {}
+        documents = (path, args.pair) if args.pair else (path,)
+        for p in documents:
+            try:
+                if args.pair or args.base:
+                    findings, metas[p] = inspect_html(p, check_js=args.check_js, notes=notes,
+                                                     strict_pair=args.strict_pair, pair_numbers=args.pair_numbers)
+                else:
+                    findings = validate(p, check_js=args.check_js, notes=notes)
+                report(p.name, findings, "comprobaciones estáticas correctas")
+            except OSError as error:
+                report(p.name, [f"SIN ACCESO: {type(error).__name__}"], "")
+            except (ValueError, LookupError, ElementTree.ParseError) as error:
+                report(p.name, sanitize_findings([str(error)]), "")
+
         if args.pair:
-            metas = {}
-            for p in (path, args.pair):
-                try:
-                    findings, meta = inspect_html(p, check_js=args.check_js, notes=notes)
-                    report(p.name, findings, "comprobaciones estáticas correctas")
-                    metas[p] = meta
-                except OSError as error:
-                    report(p.name, [f"SIN ACCESO: {type(error).__name__}"], "")
-                except (ValueError, LookupError, ElementTree.ParseError) as error:
-                    report(p.name, sanitize_findings([str(error)]), "")
             if path in metas and args.pair in metas:
                 fp = _diff_pair_meta(path.name, metas[path], args.pair.name, metas[args.pair])
                 report(f"PARIDAD ({path.name} <-> {args.pair.name})", fp, "paridad estructural correcta")
             else:
                 report(f"PARIDAD ({path.name} <-> {args.pair.name})", ["SIN ACCESO: cotejo incompleto"], "")
-        else:
-            try:
-                findings = validate(path, check_js=args.check_js, notes=notes)
-                report(path.name, findings, "comprobaciones estáticas correctas")
-            except OSError as error:
-                report(path.name, [f"SIN ACCESO: {type(error).__name__}"], "")
-            except (ValueError, LookupError, ElementTree.ParseError) as error:
-                report(path.name, sanitize_findings([str(error)]), "")
 
         if args.base:
             try:
-                fb = compare_base(path, args.base, strict=args.strict_base)
+                fb = compare_base(path, args.base, strict=args.strict_base, inspected=metas)
                 report(f"CONSERVACIÓN ({path.name} vs {args.base.name})", fb, "sin pérdidas detectadas en los controles solicitados")
             except OSError as error:
                 report("CONSERVACIÓN", [f"SIN ACCESO: {type(error).__name__}"], "")

@@ -18,3 +18,5 @@ Leer AGENTS.md y GOV/COD/CNT/TRA/OPS. TRA define las once fases y sus criterios;
 ## Ejecución dinámica opcional
 
 En Antigravity, solicitar /run-workflow con este procedimiento. Revisar el script generado antes de aprobar: inventario primero, traducción paralela solo de fragmentos independientes, ensamblaje único, validación y revisión secuenciales. No permitir escritura concurrente, instalación ni publicación. En otras plataformas aplicar los mismos pasos con herramientas disponibles. No afirmar que se ejecutó el flujo si solo se leyó esta skill.
+
+Incluye en la matriz de paridad los casos funcionales de TRA-05 y REG-36. Conserva entradas, resultados y diferencias justificadas por idioma.

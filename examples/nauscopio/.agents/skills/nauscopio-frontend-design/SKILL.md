@@ -60,3 +60,5 @@ Los umbrales concretos (WCAG 2.2, reflujo, ampliación, áreas táctiles) y prue
 Registrar archivo/versión, cambios y motivo, prueba/herramienta/condiciones/resultado y pendientes, con estados GOV (`VERIFICADO`, `FALLIDO`, `NO EJECUTADO`, `SIN ACCESO`, `NO APLICABLE`). Dictaminar **solo la fase probada**: una inspección estática no acredita experiencia visual, conformidad WCAG completa ni publicación. Si falta una prueba visual esencial, no declarar `APTO` visual; documentar el límite. **Nunca publicar o sincronizar con Antigravity/GitHub/Blogger sin autorización para ese destino.**
 
 **Referencia condicional:** `references/pruebas-visuales.md` (consultar si se realizan pruebas de interfaz). **Procedencia:** `google-gemini/demolab`, `gemini-frontend-design` v1.0.0, Apache-2.0; adaptación editorial sin código ejecutable ajeno.
+
+Antes de comparar tokens comprueba que las cuatro fuentes de diseño corresponden al inventario. Declara las ausencias y distingue el contraste local del renderizado real.

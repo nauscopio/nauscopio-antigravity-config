@@ -8,7 +8,7 @@ import io
 from contextlib import redirect_stdout
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
@@ -549,14 +549,15 @@ class AuditNauscopioTests(unittest.TestCase):
 
         class FakePlaywright:
             def __enter__(self):
-                self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                self.chromium = types.SimpleNamespace(launch=Mock(return_value=FakeBrowser()))
                 return self
 
             def __exit__(self, *args):
                 return False
 
         fake_mod = types.ModuleType("playwright.sync_api")
-        fake_mod.sync_playwright = lambda: FakePlaywright()
+        fake_pw = FakePlaywright()
+        fake_mod.sync_playwright = lambda: fake_pw
         fake_pkg = types.ModuleType("playwright")
         fake_pkg.__spec__ = object()
         fake_pkg.sync_api = fake_mod
@@ -568,6 +569,7 @@ class AuditNauscopioTests(unittest.TestCase):
         self.assertEqual(pa.findings, [])
         self.assertEqual(pa.browser, {"rate_limited": True})
         md = aud.render_markdown_report([pa], [], [], [phase], "2026-12-15")
+        fake_pw.chromium.launch.assert_called_once_with(channel="msedge", headless=True, chromium_sandbox=True)
         self.assertIn("| https://nauscopio.blogspot.com/p/test-429.html | 429 | 429 | - | - | - | - |", md)
 
     def test_browser_mobile_console_errors_and_exception_phase_status(self):
@@ -625,7 +627,7 @@ class AuditNauscopioTests(unittest.TestCase):
 
             class FakePlaywright:
                 def __enter__(self):
-                    self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                    self.chromium = types.SimpleNamespace(launch=Mock(return_value=FakeBrowser()))
                     return self
 
                 def __exit__(self, *args):
@@ -714,8 +716,8 @@ class AuditNauscopioTests(unittest.TestCase):
             class FakePlaywright:
                 def __enter__(self):
                     if mode == "launch_fail":
-                        raise RuntimeError("Executable doesn't exist at chromium")
-                    self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                        raise RuntimeError("Microsoft Edge is not installed")
+                    self.chromium = types.SimpleNamespace(launch=Mock(return_value=FakeBrowser()))
                     return self
 
                 def __exit__(self, *args):
@@ -841,7 +843,7 @@ class AuditNauscopioTests(unittest.TestCase):
 
             class FakePlaywright:
                 def __enter__(self):
-                    self.chromium = types.SimpleNamespace(launch=lambda headless=True: FakeBrowser())
+                    self.chromium = types.SimpleNamespace(launch=Mock(return_value=FakeBrowser()))
                     return self
 
                 def __exit__(self, *args):

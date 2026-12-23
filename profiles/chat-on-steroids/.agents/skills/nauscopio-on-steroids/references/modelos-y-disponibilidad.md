@@ -1,6 +1,6 @@
 # Modelos y disponibilidad — referencia condicionada R7 (edición pública)
 
-14-12-2026. Consultar solo al elegir modelo, esfuerzo o modalidad. Esta edición saneada conserva los criterios del adaptador CoS V1.6-R7 y omite identificadores internos, observaciones privadas de cuenta y configuración operativa. No modifica valores nativos ni concede permisos. Aplicar GOV y OPS V1.7; mantener los valores efectivos si no hay selección autorizada. Verificar catálogo, plan, proyecto, interfaz y conector antes de depender de una opción; no deducir IDs internos de nombres comerciales ni trasladar parámetros de API a CoS.
+14-12-2026. Consultar solo al elegir modelo, esfuerzo o modalidad. Esta edición saneada conserva los criterios del adaptador CoS V1.6-R7 y omite identificadores internos, observaciones privadas de cuenta y configuración operativa. No modifica valores nativos ni concede permisos. Aplicar GOV y OPS V1.8; mantener los valores efectivos si no hay selección autorizada. Verificar catálogo, plan, proyecto, interfaz y conector antes de depender de una opción; no deducir IDs internos de nombres comerciales ni trasladar parámetros de API a CoS.
 
 ## Preferencias orientativas, no resultados medidos
 

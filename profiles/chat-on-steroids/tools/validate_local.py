@@ -1,4 +1,4 @@
-"""Revisión 2026-12-12. Acceso de Nauscopio CoS a la validación local de Antigravity. Solo lectura.
+"""Revisión 2026-12-23. Acceso de Nauscopio CoS a la validación local de Antigravity. Solo lectura.
 
 Desde la raíz de CoS: python tools/validate_local.py informe.html --check-js
 Para otra edición del mismo informe, añade --pair informe-en.html.
@@ -8,6 +8,7 @@ import argparse
 from hashlib import sha256
 from html.parser import HTMLParser
 import importlib.util
+from inspect import signature
 import os
 from pathlib import Path
 import re
@@ -67,6 +68,7 @@ try:
     # La batería del maestro importa estos símbolos desde tools.validate_local.
     css_delimiters = master.css_delimiters
     shutil, subprocess = master.shutil, master.subprocess
+    REG36_SCRIPT = getattr(master, "REG36_SCRIPT", None)
     for api in ("validate", "compare_base", "compare_pair", "inspect_html",
                 "sanitize_findings", "check_jsdelivr"):
         if not callable(getattr(master, api, None)):
@@ -82,6 +84,12 @@ except (ImportError, AttributeError, SyntaxError, OSError) as error:
 # El motor de f426854 descompone style, srcset y expresiones de Blogger.
 # Solo queda completar las listas de imágenes de precarga (imagesrcset).
 COMPOUND_URLS = callable(getattr(master, "_check_attr_jsdelivr", None))
+PAIR_CONTROLS = {"strict_pair", "pair_numbers"} <= set(signature(master.inspect_html).parameters) and callable(
+    getattr(master, "_diff_pair_meta", None)
+)
+# La batería compartida también prueba la distinción entre décadas y segundos.
+_quantities = getattr(master, "_quantities", None)
+REUSE_INSPECTION = "inspected" in signature(master.compare_base).parameters
 CSS_URL = re.compile(r"""url\(\s*(['"]?)([^'"\s()]+)\1\s*\)""", re.I)
 CDN_PORT = re.compile(r"^((?:https?:)?//cdn\.jsdelivr\.net):[0-9]+(?=/)", re.I)
 
@@ -196,9 +204,14 @@ def validate(path, *, check_js=False, notes=None):
     return master.validate(path, check_js=check_js, notes=notes) + extra_urls(path)
 
 
-def _edition(path, check_js, notes):
+def _edition(path, check_js, notes, *, strict_pair=False, pair_numbers=False):
+    options = {}
+    if strict_pair or pair_numbers:
+        if not PAIR_CONTROLS:
+            raise ValueError("El motor no admite la paridad documental solicitada.")
+        options.update(strict_pair=strict_pair, pair_numbers=pair_numbers)
     extra = extra_urls(path)
-    findings, meta = master.inspect_html(path, check_js=check_js, notes=notes)
+    findings, meta = master.inspect_html(path, check_js=check_js, notes=notes, **options)
     if "json_ld_incomplete" not in meta:
         meta["_cos_legacy_ld"] = True
         meta["json_ld_incomplete"] = any(f.startswith("SIN ACCESO: JSON-LD") for f in findings)
@@ -233,9 +246,10 @@ def _pair_findings(a, meta_a, b, meta_b, notes):
     return master.compare_pair(a, b, check_js=False)[2]
 
 
-def compare_pair(path_a, path_b, *, check_js=False, notes=None):
-    fa, ma = _edition(path_a, check_js, notes)
-    fb, mb = _edition(path_b, check_js, notes)
+def compare_pair(path_a, path_b, *, check_js=False, notes=None, strict_pair=False, pair_numbers=False):
+    options = dict(strict_pair=strict_pair, pair_numbers=pair_numbers)
+    fa, ma = _edition(path_a, check_js, notes, **options)
+    fb, mb = _edition(path_b, check_js, notes, **options)
     return fa, fb, _pair_findings(path_a, ma, path_b, mb, notes)
 
 
@@ -244,13 +258,15 @@ def compare_base(current, base, *, current_incomplete=None, current_meta=None, s
     # anterior aún puede usarse si se selecciona expresamente su proyecto.
     legacy = master.source_sha256 == "97a1f469bf84d2c364e2a174e966a90cb919fcfb046f156b4d96a1bcc0d3b835"
     more = validate(base) if legacy else extra_urls(base)
-    if strict and not getattr(master, "STRICT_BASE_V1", False):
+    if current_meta is None:
+        _, current_meta = _edition(current, False, None)
+    if REUSE_INSPECTION:
+        results = master.compare_base(current, base, strict=strict, inspected={current: current_meta})
+    elif strict and not getattr(master, "STRICT_BASE_V1", False):
         results = master.compare_base(current, base)
         results.append("SIN ACCESO: el motor no admite --strict-base")
     else:
         results = master.compare_base(current, base, strict=True) if strict else master.compare_base(current, base)
-    if current_meta is None:
-        _, current_meta = _edition(current, False, None)
     if current_incomplete is None:
         current_incomplete = current_meta["json_ld_incomplete"]
     if not current_meta.get("_cos_legacy_ld"):
@@ -302,7 +318,16 @@ def main(argv=None):
     parser.add_argument("--pair", type=Path, help="Otra edición lingüística en HTML")
     parser.add_argument("--base", type=Path, help="HTML anterior del mismo idioma para detectar pérdidas")
     parser.add_argument("--strict-base", action="store_true", help="Con --base, exigir también no reducir el número de bloques JS/style")
+    parser.add_argument("--strict-pair", action="store_true", help="Con --pair, cotejar estructura, cifras y versiones")
+    parser.add_argument("--pair-numbers", action="store_true", help="Con --pair, cotejar cifras y unidades")
     args = parser.parse_args(argv)
+    if args.strict_pair or args.pair_numbers:
+        if not args.pair:
+            print("--strict-pair y --pair-numbers requieren --pair.", file=sys.stderr)
+            return 2
+        if not PAIR_CONTROLS:
+            print("SIN ACCESO: el motor no admite la paridad documental solicitada.", file=sys.stderr)
+            return 2
     if args.strict_base and not args.base:
         print("--strict-base requiere --base.", file=sys.stderr)
         return 2
@@ -333,7 +358,8 @@ def main(argv=None):
     def single(path):
         try:
             if args.pair or args.base:
-                findings, meta = _edition(path, args.check_js, notes)
+                findings, meta = _edition(path, args.check_js, notes, strict_pair=args.strict_pair,
+                                          pair_numbers=args.pair_numbers)
             else:
                 findings = validate(path, check_js=args.check_js, notes=notes)
                 meta = {}
@@ -355,11 +381,16 @@ def main(argv=None):
                 except input_errors as error:
                     parity = [problem(error), "SIN ACCESO: cotejo incompleto"]
             report("PARIDAD ESTRUCTURAL", parity)
-        if args.base and current is None:
-            report("CONSERVACIÓN", ["SIN ACCESO: no se pudo analizar el candidato"])
-        elif args.base:
+        if args.base:
             try:
-                report("CONSERVACIÓN", compare_base(path, args.base, current_meta=current, strict=args.strict_base))
+                if current is not None:
+                    findings = compare_base(path, args.base, current_meta=current, strict=args.strict_base)
+                elif REUSE_INSPECTION:
+                    # El motor comprueba las rutas incluso si la lectura del candidato falló.
+                    findings = master.compare_base(path, args.base, strict=args.strict_base, inspected={})
+                else:
+                    findings = ["SIN ACCESO: no se pudo analizar el candidato"]
+                report("CONSERVACIÓN", findings)
             except input_errors as error:
                 report("CONSERVACIÓN", [problem(error, args.base)])
     for note in notes:

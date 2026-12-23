@@ -1,6 +1,6 @@
 # Chat On Steroids — Nauscopio
 
-**Edición pública del 14 de diciembre de 2026 · OPS V1.7.** Se mantienen los nombres de empaquetado y los textos específicos de cada destino. Las referencias a ediciones anteriores se conservan como antecedentes.
+**Núcleo V11.2.4 · TRA V1.0.2 · OPS V1.8 · 23 de diciembre de 2026.** Se mantienen el perfil R9 y el adaptador V1.6-R7. Para comprobar informes con REG-36 utiliza el motor de esta edición y sus dependencias locales.
 
 Perfil R9 y adaptador V1.6-R7, sobre la edición saneada del 11-12-2026. R7 actualiza la política de modelos y consumo ante la integración de Chat y Work; no cambia los módulos maestros ni activa modalidades nativas. Véase [validación pública](../VALIDACION.md).
 

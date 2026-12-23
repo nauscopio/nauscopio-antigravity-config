@@ -1,3 +1,43 @@
+# Comprobaciones de V11.2.4 R2 · 23 de diciembre de 2026
+
+El núcleo de esta edición incorpora GOV, COD y CNT V11.2.4, TRA V1.0.2 y OPS V1.8. Se preparó a partir de la [distribución anterior](https://github.com/nauscopio/nauscopio-antigravity-config/tree/f88669f46eaada5ee4afdbe1dd3a4d5955d15ad0). Los resultados de esta sección corresponden a pruebas locales con Python 3.12.16 y Node.js 26.15.1.
+
+| Estado | Comprobación | Resultado |
+| --- | --- | --- |
+| VERIFICADO | [Núcleo sin activos de diseño](../examples/nauscopio/tools/README.md#validador-estático-y-pruebas) | 169 de 169 pruebas. Incluye series del INE, scripts de Blogger, auditor, selector Stop y comprobador de configuración. |
+| VERIFICADO | Núcleo con las [cuatro fuentes de diseño](../examples/nauscopio/README.md#diseño-obtener-las-cuatro-fuentes-si-se-necesitan) | 192 de 192 pruebas en una copia separada. Las cuatro huellas coinciden con DESIGN.md. Estas fuentes se obtienen por separado. |
+| VERIFICADO | [Adaptador CoS](chat-on-steroids/tools/README.md) | 99 de 99 pruebas con el motor V11.2.4 y 71 de 71 con el motor V11.2.3 de la distribución anterior. Incluyen pruebas del motor compartido. |
+| VERIFICADO | [Portable R3](../examples/nauscopio/NAUSCOPIO-Directivas-IA-V11.2.4-R3.md) y [portable R5](chatgpt/Directivas-portables-R5.md) | El R3 regenerado desde los cinco módulos coincide byte a byte con ambos archivos y con el R3 maestro. |
+| VERIFICADO | Inventario público y enlaces locales | El comprobador coteja los 188 archivos de la distribución, incluidos los ocultos, con el árbol del README. |
+| VERIFICADO | [Paridad documental](../examples/nauscopio/docs/paridad-documental.md) | 26 pruebas incluidas en el núcleo. El caso REG-37 de 10 W frente a 90 W sin `body` explícito devuelve 1 con `--pair-numbers` en el núcleo y en CoS. |
+| VERIFICADO | Prueba local de navegador | Edge estable 159.0.4402.78 en Windows con Playwright 1.66.1 y greenlet 3.5.6. Una página sintética sin conexión se leyó a 1280 y 375 píxeles. El test unitario comprueba con un doble que el auditor solicita `chromium_sandbox=True`. Esto no acredita el aislamiento efectivo del sistema operativo. |
+| VERIFICADO | Evals V1.2 | Manifiesto y resumen comprobados. 12 pruebas del evaluador. No se repitieron los experimentos de modelos. |
+| NO EJECUTADO | Activación automática de reglas y hooks, aislamiento del cliente, publicación y pruebas en Blogger | El alcance es local. REG-36 utiliza documentos sintéticos en español e inglés. |
+
+Las baterías comparten pruebas. La de 192 incluye la de 169. El adaptador de CoS reutiliza la inspección del documento principal al comparar con `--base` y conserva los avisos de REG-36 con el nuevo motor.
+
+El campo `description` de OPS lleva comillas para que un lector de YAML interprete el texto completo. La descripción, el modo de activación y el cuerpo normativo se conservan. Las instantáneas de Codex R1.3 y R1.4 mantienen su formato anterior. Sus cabeceras de OPS no pasan la misma comprobación con PyYAML 6.0.4. No se recomienda activarlas.
+
+## Cómo repetir las comprobaciones
+
+Sigue la [verificación rápida](../README.md#verificación-rápida-tras-descargar). En una copia con las cuatro fuentes ya verificadas, ejecuta desde `examples/nauscopio/` los comandos siguientes.
+
+```bash
+python -I -B tools/check_design_tokens.py
+python -B -m unittest discover -b -s tools
+```
+
+Para comprobar la generación del portable utiliza una copia de ensayo. El generador escribe el R3 en esa copia. Después compara el resultado con el R5 desde el mismo directorio.
+
+```bash
+python -I -B docs/generar_portable.py
+python -I -B -c "from pathlib import Path as P; import sys; sys.exit(P('NAUSCOPIO-Directivas-IA-V11.2.4-R3.md').read_bytes() != P('../../profiles/chatgpt/Directivas-portables-R5.md').read_bytes())"
+```
+
+El último comando devuelve 0 si los archivos coinciden. El historial siguiente conserva las versiones, resultados y límites originales de cada ensayo.
+
+---
+
 # CoS V1.6-R7 y comprobación del motor integrado de Codex · 14-12-2026
 
 Base pública: [ce26175](https://github.com/nauscopio/nauscopio-antigravity-config/tree/ce2617568086d20a53517585cba938ac9f768373). Se actualizan el adaptador CoS, su referencia de modelos, AGENTS R9 y la documentación de distribución. Se mantiene el núcleo OPS V1.7, la edición editorial V1.2.0 para uso piloto, las instantáneas históricas de Codex R1.3/R1.4 y Evals V1.2. La referencia de R7 generaliza las observaciones locales y excluye datos de cuenta, rutas privadas, respaldos, trazas primarias y estados operativos.

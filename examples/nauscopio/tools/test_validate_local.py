@@ -1,6 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 from functools import partial
 from io import StringIO
+import json
 import os
 import subprocess
 import tempfile
@@ -10,6 +11,267 @@ from pathlib import Path
 
 from tools import validate_local as vl
 from tools.validate_local import compare_base, compare_pair, css_delimiters, main, validate
+
+
+class DocumentPairTests(unittest.TestCase):
+    @staticmethod
+    def page(lang, body):
+        return (f'<article id="p52-report" lang="{lang}">\n'
+                '<header><span class="badge">V2.1</span></header>\n'
+                '<script type="application/ld+json">{"@type":"TechArticle","version":"2.1"}</script>\n'
+                f'{body}\n<footer>V2.1</footer></article>')
+
+    def diff(self, es, en, **options):
+        with patch.object(Path, "read_text", side_effect=[es, en]) as read:
+            fa, fb, fp = compare_pair(Path("es.html"), Path("en.html"), **options)
+            self.assertEqual(read.call_count, 2)
+            self.assertEqual((fa, fb), ([], []))
+            return "\n".join(fp)
+
+    def test_numbers_without_body(self):
+        for body in ("<span>{} W</span>", "{} W", "<span>{}</span> W",
+                     "<span>{} W</span><p>7 W</p><span>3 W</span>"):
+            with self.subTest(body=body):
+                es = '<html lang="es">' + body.format(10) + '</html>'
+                en = '<html lang="en">' + body.format(10) + '</html>'
+                self.assertEqual(self.diff(es, en, pair_numbers=True), "")
+                self.assertIn("cifras/unidades", self.diff(es, en.replace("10", "90"), pair_numbers=True))
+                self.assertNotIn("cifras/unidades", self.diff(es, en.replace("10", "90")))
+                self.assertIn("cifras/unidades", self.diff(es, en.replace("10", "90"), strict_pair=True))
+
+    def test_numbers_outside_blocks_ignore_non_content(self):
+        def doc(lang, number):
+            return (f'<html lang="{lang}"><head><title>{number}</title></head>'
+                    f'<template>{number} W</template><style>p {{ width: {number}px }}</style>'
+                    '<span>10 W</span></html>')
+        self.assertEqual(self.diff(doc("es", 10), doc("en", 90), pair_numbers=True), "")
+
+    def test_linebreak_and_header_numbers(self):
+        for shape in ('<p>5 W<br>{} W</p>', '<p>5 W<br/>{} W</p>',
+                      '<header><p>{} W</p></header>', '<footer>{} W</footer>',
+                      '<header>V2.1<strong> {} W</strong></header>'):
+            for mode in ('pair_numbers', 'strict_pair'):
+                with self.subTest(shape=shape, mode=mode):
+                    a = self.page('es', shape.format(10))
+                    b = self.page('en', shape.format(10))
+                    self.assertEqual(self.diff(a, b, **{mode: True}), '')
+                    self.assertIn('cifras/unidades', self.diff(
+                        a, b.replace('10 W', '90 W'), **{mode: True}))
+
+    def test_versions_in_regions(self):
+        es, en = self.page('es', ''), self.page('en', '')
+        wrapped = en.replace('<footer>V2.1', '<footer><span class="badge">V2.1</span>')
+        self.assertEqual(self.diff(es, wrapped, strict_pair=True), '')
+        self.assertIn('cabecera', self.diff(es, wrapped.replace(
+            '<header>', '<header hidden>'), strict_pair=True))
+        for hidden in ('hidden', 'hidden="false"', 'style="DISPLAY: none !important"',
+                       'style="color:red; visibility: hidden;"'):
+            with self.subTest(hidden=hidden):
+                self.assertIn('falta versión de cabecera', self.diff(es, en.replace(
+                    '<header>', f'<header {hidden}>'), strict_pair=True))
+                self.assertIn('falta versión de pie', self.diff(es, wrapped.replace(
+                    '<footer><span', f'<footer><span {hidden}'), strict_pair=True))
+        self.assertEqual(self.diff(es.replace('</header>', '<p>10 W</p></header>'),
+                                   en.replace('</header>', '<p>10 W</p></header>'), strict_pair=True), '')
+
+    def test_version_language_suffix(self):
+        ca = self.page('ca', '').replace('2.1', '2.1-CA')
+        self.assertEqual(self.diff(self.page('es', '').replace('2.1', '2.1-CA'),
+                                   ca, strict_pair=True), '')
+        self.assertIn('versión de pie', self.diff(self.page('es', ''), ca.replace(
+            '<footer>V2.1-CA', '<footer>V2.1'), strict_pair=True))
+
+    def test_mathml_semantics(self):
+        formula = '<math><msup><mi>x</mi><mn>2</mn></msup></math>'
+        es = self.page('es', formula)
+        for changed in (formula.replace('msup', 'msub'), formula.replace('msup', 'mfrac'),
+                        formula.replace('<mi>x</mi><mn>2', '<mi>x2</mi><mn>')):
+            with self.subTest(changed=changed):
+                self.assertIn('fórmula', self.diff(es, self.page('en', changed), strict_pair=True))
+
+    def test_nested_cell_empty(self):
+        for tag in ('td', 'th'):
+            cell = f'<table><tr><{tag}><div><b>X</b></div></{tag}></tr></table>'
+            self.assertIn('tabla', self.diff(self.page('es', cell),
+                          self.page('en', cell.replace('X', ' ')), strict_pair=True))
+            self.assertEqual(self.diff(self.page('es', cell),
+                             self.page('en', cell.replace('X', 'Y')), strict_pair=True), '')
+
+    def test_bibliography_links(self):
+        for role in ('doc-biblioentry', 'doc-biblioref', 'doc-bibliography'):
+            a = f'<div role="{role}"><span><a href="a">A</a></span></div>'
+            self.assertIn('bibliografía', self.diff(self.page('es', a),
+                          self.page('en', a.replace('href="a"', 'href="b"')), strict_pair=True))
+        standalone = '<a role="doc-biblioentry" href="a">A</a>'
+        self.assertIn('bibliografía', self.diff(self.page('es', standalone),
+                      self.page('en', standalone.replace('href="a"', 'href="b"')), strict_pair=True))
+
+    def test_decades_and_units(self):
+        self.assertEqual(list(vl._quantities('the 1920s', 'en')), [('1920', 'decade')])
+        self.assertEqual(list(vl._quantities('1920 s', 'en')), [('1920', 's')])
+        self.assertEqual(list(vl._quantities('10s', 'en')), [('10', 's')])
+        es = self.page('es', '<p>En 1928 y 1936, los años veinte.</p>')
+        en = self.page('en', '<p>In 1928, the 1920s and 1936.</p>')
+        self.assertEqual(self.diff(es, en, strict_pair=True), '')
+        self.assertIn('cifras', self.diff(es, en.replace('1920s', '1930s'), strict_pair=True))
+        for apostrophe in ("'", "’"):
+            es = self.page('es', '<p>Los resultados de 2025 se ofrecen.</p>')
+            ca = self.page('ca', f'<p>Els resultats de 2025 s{apostrophe}ofereixen.</p>')
+            self.assertEqual(self.diff(es, ca, strict_pair=True), '')
+            self.assertIn('cifras', self.diff(es, ca.replace('2025', '2026'), strict_pair=True))
+
+    def test_amount_date_and_order(self):
+        es = self.page('es', '<p>En 2027, 247.015 millones de euros, un 7,2 % más que en 2026.</p>')
+        en = self.page('en', '<p>€247,015 million in 2027, up 7.2% from 2026.</p>')
+        self.assertEqual(self.diff(es, en, strict_pair=True), '')
+        for a, b in [('2027', '2028'), ('247,015', '247,105'), (' million', ''), ('€', '$')]:
+            self.assertIn('cifras', self.diff(es, en.replace(a, b), pair_numbers=True))
+        self.assertEqual(self.diff(self.page('es', '<p>29,24 millones de toneladas</p>'),
+                         self.page('ca', '<p>29,24 milions de tones</p>'), strict_pair=True), '')
+        for x, y in (('10 W 20 W', '20 W 10 W'), ('2020 2021', '2021 2020'),
+                     ('€10 y €20', '€20 and €10'), ('10 €', '10 millones de euros')):
+            self.assertIn('cifras', self.diff(self.page('es', '<p>'+x+'</p>'),
+                          self.page('en', '<p>'+y+'</p>'), pair_numbers=True))
+
+    def test_section_labels(self):
+        es = self.page('es', '<li>3.10. Pensiones</li>')
+        en = self.page('en', '<li>3.10. Pensions</li>')
+        self.assertEqual(self.diff(es, en, strict_pair=True), '')
+        self.assertIn('cifras', self.diff(es, en.replace('3.10.', '3.1.'), strict_pair=True))
+
+    def test_formula_descendants(self):
+        for wrapper in ('<div class="formula"><p>{}</p></div>',
+                        '<p>z = alpha beta {} gamma</p>'):
+            a = self.page('es', wrapper.format('x + y'))
+            b = self.page('en', wrapper.format('x - y'))
+            self.assertIn('fórmula', self.diff(a, b, strict_pair=True))
+
+    def test_hidden_panel_numbers(self):
+        for hidden in ('hidden', 'style="display:none"'):
+            panel = f'<div {hidden}><p>10 W</p></div>'
+            for mode in ('strict_pair', 'pair_numbers'):
+                self.assertIn('cifras', self.diff(self.page('es', panel),
+                              self.page('en', panel.replace('10 W', '90 W')), **{mode: True}))
+
+    def test_header_voltage(self):
+        shape = '<header>5 V 10 W</header>'
+        self.assertIn('cifras', self.diff(self.page('es', shape),
+                      self.page('en', shape.replace('10 W', '90 W')), strict_pair=True))
+
+    def test_question_heading(self):
+        a = self.page('es', '<h2>5.5. ¿Existe una solución?</h2>')
+        b = self.page('en', '<h2>5.5. Is there a solution?</h2>')
+        self.assertEqual(self.diff(a, b, strict_pair=True), '')
+        self.assertIn('cifras', self.diff(a, b.replace('5.5.', '5.6.'), strict_pair=True))
+
+    def test_seconds_and_translated_decades(self):
+        for a in ('<table><tr><td>1200s</td></tr></table>', '<p>t=1200s</p>'):
+            self.assertEqual(self.diff(self.page('es', a), self.page('en', a), strict_pair=True), '')
+        es = self.page('es', '<p>En 1928 y 1936, los años veinte.</p>')
+        ca = self.page('ca', '<p>El 1928 i el 1936, els anys vint.</p>')
+        en = self.page('en', '<p>In 1928 and 1936, the twenties.</p>')
+        for other in (ca, en):
+            self.assertEqual(self.diff(es, other, strict_pair=True), '')
+
+    def test_scale_currency(self):
+        for currency in ('euros', '€', 'EUR'):
+            es = self.page('es', f'<p>10 millones de {currency}</p>')
+            for amount in ('10 million EUR', '€10 million', '10 million euros'):
+                self.assertEqual(self.diff(es, self.page('en', f'<p>{amount}</p>'), strict_pair=True), '')
+            self.assertIn('cifras', self.diff(es, self.page('en', '<p>10 million USD</p>'), pair_numbers=True))
+
+    def test_translated_explanation(self):
+        es = self.page('es', '<div>España=100 · atribuido a TYP</div>'
+                       '<p>RFDB = Renta primaria + prestaciones − impuestos. Ejemplo de renta.</p>')
+        ca = self.page('ca', '<div>Espanya=100 · atribuït a TYP</div>'
+                       '<p>RFDB = Renda primària + prestacions − impostos. Exemple de renda.</p>')
+        self.assertEqual(self.diff(es, ca, strict_pair=True), '')
+        self.assertIn('fórmula', self.diff(es, ca.replace('−', '+'), strict_pair=True))
+        self.assertIn('cifras', self.diff(es, ca.replace('100', '90'), pair_numbers=True))
+
+    def test_expression_before_prose(self):
+        es = self.page('es', '<p>P = V × I, donde figura el voltaje.</p>')
+        en = self.page('en', '<p>P = V × I, where voltage appears.</p>')
+        self.assertEqual(self.diff(es, en, strict_pair=True), '')
+        self.assertIn('fórmula', self.diff(es, en.replace('× I', '× J'), strict_pair=True))
+
+    def test_formula_argument_separator(self):
+        for expr in ('max(V, I)', 'min(A, max(V, I))', 'F[V, I]', 'F{V, I}'):
+            a = self.page('es', f'<p>P = {expr}, donde figura el voltaje.</p>')
+            b = self.page('en', f'<p>P = {expr}, where voltage appears.</p>')
+            self.assertEqual(self.diff(a, b, strict_pair=True), '')
+            self.assertIn('fórmula', self.diff(a, b.replace(', I', ', J'), strict_pair=True))
+
+    def test_document_changes(self):
+        cases = [
+            ("estructura", "<section><p>A</p></section>", "<section></section>"),
+            ("estructura", "<details><summary>A</summary></details>", ""),
+            ("tabla", "<table><tr><th>A</th></tr></table>", "<table><tr><td>A</td></tr></table>"),
+            ("tabla", '<table><tr><td colspan="2">A</td></tr></table>', "<table><tr><td>A</td></tr></table>"),
+            ("tabla", "<table><tr><td>A</td></tr></table>", "<table><tr><td></td></tr></table>"),
+            ("cifras/unidades", "<p>10 W</p>", "<p>90 W</p>"),
+            ("cifras/unidades", "<p>10 mW</p>", "<p>10 W</p>"),
+            ("cifras/unidades", "<p>10 km/h</p>", "<p>10 km/s</p>"),
+            ("cifras/unidades", "<p>10 m²</p>", "<p>10 m³</p>"),
+            ("cifras/unidades", "<p>1e-3</p>", "<p>1e+3</p>"),
+            ("cifras/unidades", "<p>−10 %</p>", "<p>10%</p>"),
+            ("cifras/unidades", "<tr><td>1</td><td>2</td></tr>", "<tr><td>2</td><td>1</td></tr>"),
+            ("geometría SVG", '<svg><path d="M1 2"/></svg>', '<svg><path d="M1 3"/></svg>'),
+            ("geometría SVG", '<svg viewBox="0 0 1 1"></svg>', '<svg viewBox="0 0 2 2"></svg>'),
+            ("fórmula", '<span class="formula">a+b</span>', '<span class="formula">a-b</span>'),
+            ("fórmula", "<p>P = V / I</p>", "<p>P = V × I</p>"),
+            ("bibliografía", '<div id="refs"><a href="a">A</a></div>', '<div id="refs"><a href="b">B</a></div>'),
+            ("cita", '<a href="#a">A</a><i id="a"></i><i id="b"></i>',
+             '<a href="#b">B</a><i id="a"></i><i id="b"></i>'),
+        ]
+        for kind, a, b in cases:
+            with self.subTest(a=a):
+                es, en = self.page("es", a), self.page("en", b)
+                self.assertEqual(self.diff(es, en), "")
+                result = self.diff(es, en, strict_pair=True)
+                self.assertIn(kind, result)
+                self.assertIn("es.html L4", result)
+
+    def test_localization(self):
+        es = self.page("es", '<p>Coste 1.234,50 € y 12\u202f345,6 %</p><p>P = 0,5 × V</p>')
+        en = self.page("en-GB", '<p>Cost €1,234.5 and 12,345.6%</p><p>P=0.5×V</p>')
+        self.assertEqual(self.diff(es, en, strict_pair=True), "")
+
+    def test_versions(self):
+        es, en = self.page("es", ""), self.page("en", "")
+        for marker in ('class="badge">', '<footer>'):
+            with self.subTest(marker=marker):
+                bad = en.replace(marker + "V2.1", marker + "V2.2")
+                self.assertIn("versión", self.diff(es, bad, strict_pair=True))
+        def no_version(page):
+            return page.replace(',"version":"2.1"', '')
+
+        self.assertIn("falta versión", self.diff(no_version(es), no_version(en), strict_pair=True))
+        for marker in ('<header><span class="badge">V2.1</span></header>', '<footer>V2.1</footer>'):
+            self.assertIn("falta versión", self.diff(es, en.replace(marker, ""), strict_pair=True))
+
+    def test_numeric_scope(self):
+        es = '<article id="p52-report" lang="es"><p>Nota</p><p>12,5 µV</p></article>'
+        en = '<article id="p52-report" lang="en"><p>12.50 μV</p></article>'
+        self.assertEqual(self.diff(es, en, pair_numbers=True), "")
+        self.assertIn("cifras/unidades", self.diff(es, en.replace("12.50", "12.51"), pair_numbers=True))
+
+    def test_incomplete_pair(self):
+        with patch.object(Path, "read_text", side_effect=[self.page("es", ""), FileNotFoundError()]), \
+                redirect_stderr(StringIO()), redirect_stdout(StringIO()):
+            self.assertEqual(main(["a.html", "--pair", "b.html", "--strict-pair"]), 2)
+
+    def test_options(self):
+        with redirect_stderr(StringIO()), redirect_stdout(StringIO()):
+            for flag in ("--strict-pair", "--pair-numbers"):
+                self.assertEqual(main(["a.html", flag]), 2)
+            es = '<html lang="es"><p>10 W</p></html>'
+            for value, expected in ((10, 0), (90, 1)):
+                en = f'<html lang="en"><p>{value} W</p></html>'
+                with patch.object(Path, "read_text", side_effect=[es, en]):
+                    self.assertEqual(main(["a.html", "--pair", "b.html", "--pair-numbers"]), expected)
+            with patch.object(Path, "read_text", side_effect=[self.page("es", ""), self.page("en", ""), self.page("es", "")]):
+                self.assertEqual(main(["a.html", "--pair", "b.html", "--strict-pair", "--base", "old.html"]), 0)
 
 
 class ValidateLocalTests(unittest.TestCase):
@@ -199,6 +461,54 @@ class ValidateLocalTests(unittest.TestCase):
         html = '<html lang="en"><div id="p52-report" lang="es"><h1>Hola</h1></div></html>'
         findings = self._write_and_validate("lang.html", html)
         self.assertTrue(any("COD-07: idioma incoherente" in f for f in findings))
+
+    def test_cli_inspects_each_document_once(self):
+        # Distinguish REG-36 from the optional Node syntax checks.
+        scripts = {name: 'const ' + name + r' = "\u20AC";' for name in ("actual", "par", "base")}
+        for args, expected in (
+            ([], ["actual"]),
+            (["--pair", "par.html"], ["actual", "par"]),
+            (["--base", "base.html"], ["actual", "base"]),
+            (["--pair", "par.html", "--base", "base.html"], ["actual", "par", "base"]),
+            (["--base", "base.html", "--strict-base", "--check-js"], ["actual", "base"]),
+        ):
+            reads = []
+
+            def document(path, **kwargs):
+                reads.append(path.stem)
+                lang = "en" if path.stem == "par" else "es"
+                return f'<html lang="{lang}"><script>{scripts[path.stem]}</script></html>'
+
+            with self.subTest(args=args), patch.object(Path, "read_text", document), \
+                    patch.object(subprocess, "run", wraps=subprocess.run) as invoke, \
+                    redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.assertEqual(main(["actual.html", *args]), 0)
+                batches = [json.loads(c.kwargs["input"])["blocks"] for c in invoke.call_args_list
+                           if str(vl.REG36_SCRIPT) in c.args[0]]
+                self.assertEqual(batches, [[[False, scripts[name]]] for name in expected])
+                self.assertEqual(reads, expected)
+
+    def test_cli_unreadable_candidate_keeps_base_errors(self):
+        for pair in ([], ["--pair", "par.html"]):
+            for base, expected in (("base.html", 2), ("actual.html", 1)):
+                reads = []
+
+                def document(path, **kwargs):
+                    reads.append(path.name)
+                    if path.name == "actual.html":
+                        raise FileNotFoundError("private")
+                    return '<html lang="en"><p id="a">ok</p></html>'
+
+                out = StringIO()
+                with self.subTest(pair=pair, base=base), patch.object(Path, "read_text", document), \
+                        redirect_stdout(out), redirect_stderr(out):
+                    self.assertEqual(main(["actual.html", *pair, "--base", base]), expected)
+                    self.assertEqual(reads.count("actual.html"), 1)
+                    self.assertIn("CONSERVACIÓN", out.getvalue())
+                    self.assertIn("SIN ACCESO", out.getvalue())
+                    self.assertEqual("--base apunta al mismo archivo" in out.getvalue(), expected == 1)
+                    self.assertNotIn("sin pérdidas", out.getvalue())
+                    self.assertNotIn("private", out.getvalue())
 
     def test_compare_base_perdidas_y_adiciones(self):
         with tempfile.TemporaryDirectory() as tmp:

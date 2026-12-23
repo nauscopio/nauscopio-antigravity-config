@@ -1,6 +1,6 @@
 # Validación local de CoS — edición pública
 
-Python 3.10+; Node.js para las comprobaciones JavaScript y la batería completa. No hay instalación automática ni ejecución del JavaScript de un candidato. El adaptador utiliza el motor compartido de Antigravity.
+El adaptador usa Python 3.10 o posterior y el motor de Antigravity. Node.js interviene en la batería completa, en `--check-js` y en [REG-36](../../../examples/nauscopio/tools/README.md#reg-36-en-html) cuando un bloque lo requiere, incluso sin `--check-js`. El análisis estático no ejecuta el JavaScript del informe.
 
 ## Desde el repositorio completo
 
@@ -35,6 +35,10 @@ Salidas: 0 sin hallazgos aplicables; 1 hallazgos (incluso si hay pruebas incompl
 
 La variante pública conserva su resolución de la ruta del motor compartido en el repositorio y su prueba específica; el adaptador común mantiene la compatibilidad con motores históricos. Las huellas de respaldo del código corresponden a revisiones públicas del motor, no a datos privados.
 
+## Comparar traducciones
+
+En la distribución completa, desde `profiles/chat-on-steroids/`, ejecuta `python -B tools/validate_local.py informe-es.html --pair informe-en.html --pair-numbers`. Para revisar también estructura y versiones cambia la última opción por `--strict-pair`. Consulta la [guía de paridad](../../../examples/nauscopio/docs/paridad-documental.md). Si se pide una opción avanzada con un motor anterior que no la admite, la orden devuelve 2. Sin esas opciones se mantiene el cotejo básico.
+
 ## Motor común actualizado
 
-La edición candidata incorpora en el maestro la comprobación completa de imagesrcset y las referencias SVG, rutas privadas decodificadas (incluidas UNC/file:) y raíces JSON-LD incorrectas. El adaptador detecta esta capacidad del motor para evitar repetir avisos; conserva las ramas históricas para motores anteriores. --base mantiene el control básico. --strict-base (junto con --base) detecta además reducciones del número de bloques JS/style; no acredita identidad de sus contenidos y puede señalar consolidaciones legítimas. La comprobación de privacidad tampoco sustituye REG-25 integral.
+Al copiar el motor V11.2.4 a una instalación independiente conserva la estructura de `tools/` del maestro, incluidos `reg36.mjs` y `vendor/acorn-8.19.2/` con su licencia. El motor y el adaptador tienen archivos homónimos. Guarda cada uno en su propia raíz. Para verificar REG-36 con el motor compartido ejecuta también la [batería del núcleo](../../../examples/nauscopio/tools/README.md#validador-estático-y-pruebas).
