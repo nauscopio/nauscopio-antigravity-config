@@ -1,3 +1,10 @@
+# Guía editorial V1.3.4 · 24 de diciembre de 2026
+
+Se ha cotejado la [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) con la versión local V1.3.4. El [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) conserva los criterios, los ejemplos ficticios y la adaptación pedagógica. Se han excluido las entradas privadas del autor.
+
+- **VERIFICADO.** Revisión de privacidad de los cambios (GOV-10 y REG-25), referencias de versión y enlaces relativos de la guía. Se conservan las ediciones independientes de Codex R1.3 y R1.4.
+- **NO EJECUTADO.** Prueba de activación espontánea en sesiones nuevas de Orca y Codex y pruebas de comprensión con lectores. La lectura por petición expresa no acredita activación automática.
+
 # Comprobaciones de V11.2.4 R3 · 24 de diciembre de 2026
 
 Esta revisión corrige [REG-38](../examples/nauscopio/docs/regresiones.md) sobre la [base R2](https://github.com/nauscopio/nauscopio-antigravity-config/tree/fa4560caf3d01a821aab8285067a02e9451b30e7). El núcleo y el adaptador de Chat On Steroids usan el mismo validador. Las baterías se solapan.
