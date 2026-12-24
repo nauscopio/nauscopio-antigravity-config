@@ -1,6 +1,6 @@
 # Paridad documental de HTML bilingüe
 
-En la distribución V11.2.4 R2, desde `examples/nauscopio/`, con los nombres de las dos ediciones adaptados a sus rutas, se puede ejecutar una de estas órdenes.
+En la distribución V11.2.4 R3, desde `examples/nauscopio/`, con los nombres de las dos ediciones adaptados a sus rutas, se puede ejecutar una de estas órdenes.
 
 ~~~powershell
 python -I -B tools/validate_local.py es.html --pair en.html --strict-pair
@@ -22,6 +22,8 @@ El diagnóstico indica la primera diferencia por categoría, posición y líneas
 Revisar las diferencias antes de editar. Reordenar un glosario, localizar una referencia, mover etiquetas SVG o cambiar el formato de una ecuación puede provocar avisos con salida 1. Una coincidencia no acredita traducción, veracidad, equivalencia matemática, cobertura de unidades arbitrarias ni funcionamiento en Blogger. No se evalúan scripts del candidato ni se descargan referencias. Las dos ediciones pueden compartir el mismo error.
 
 ## Criterios de comparación
+
+Con REG-38, `<span>10 W</span><p>7 W</p>` mantiene ese orden tanto si se escribe `<body>` como si se omite. El control numérico avisa si se intercambian los valores, se cambia una unidad o se altera una cantidad en el título accesible de un SVG. El título de la página queda fuera de este recuento. Consulta el [caso de prueba](regresiones.md).
 
 Los saltos `br` separan cifras. Se incluyen cabeceras, pies, celdas con contenido anidado y paneles que se pueden desplegar. Para acreditar versiones visibles se descartan `hidden` y los estilos en línea reconocidos de ocultación. Una insignia del pie no acredita la cabecera. El análisis estático no calcula CSS ni ejecuta JavaScript.
 

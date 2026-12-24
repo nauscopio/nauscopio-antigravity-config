@@ -761,7 +761,7 @@ class _Document(HTMLParser):
         self.math_depth = 0
         self.items = {}
         self.versions = {}
-        # HTML permite omitir body. Conservar también el texto sin bloque padre.
+        # Con o sin <body>, registrar cada tramo suelto antes del bloque siguiente.
         self.loose_text = []
         self.loose_line = None
         self.feed(text)
@@ -770,9 +770,7 @@ class _Document(HTMLParser):
 
     def _flush_loose_text(self):
         if self.loose_line is not None:
-            values = _numbers("".join(self.loose_text).strip(), self.lang, "body")
-            if values:
-                self.record("cifras/unidades", ("body", values), self.loose_line)
+            self._record_block("body", "text", self.loose_line, self.loose_text)
         self.loose_text.clear()
         self.loose_line = None
 
@@ -801,8 +799,11 @@ class _Document(HTMLParser):
         role = None
         if tag == "math" or classes & _MARKERS:
             role = "formula"
+        elif tag == "title" and any(t == "svg" for t, *_ in self.stack):
+            # El título accesible del gráfico forma parte de su contenido.
+            role = "text"
         elif tag in ("p", "td", "th", "li", "dt", "dd", "figcaption", "text", "summary",
-                     "h1", "h2", "h3", "h4", "h5", "h6", "div", "section", "article", "body"):
+                     "h1", "h2", "h3", "h4", "h5", "h6", "div", "section", "article"):
             role = "text"
         if role or "badge" in classes or tag in ("header", "footer", "details", "aside"):
             self._flush_loose_text()
@@ -910,6 +911,10 @@ class _Document(HTMLParser):
                 self.section += 1
         if tag in ("table", "tr", "thead", "tbody", "tfoot"):
             self.record("tabla", "/" + tag, line)
+        if role:
+            self._record_block(tag, role, line, chunks, version_block)
+
+    def _record_block(self, tag, role, line, chunks, version_block=False):
         text = "".join(chunks).strip()
         if role == "formula":
             self.record("fórmula", _formula(text, self.lang), line)

@@ -1,8 +1,8 @@
 # nauscopio-antigravity-config
 
-**V11.2.4 · Segunda revisión de la distribución (R2) · 23 de diciembre de 2026**
+**V11.2.4 · Tercera revisión de la distribución (R3) · 24 de diciembre de 2026**
 
-La [comparación de traducciones](examples/nauscopio/docs/paridad-documental.md) permite revisar cantidades o ampliar la comprobación a estructura, versiones y fórmulas. El modo básico se conserva. La auditoría opcional con navegador utiliza Microsoft Edge estable con el aislamiento de Chromium solicitado explícitamente. Consulta las [pruebas y sus límites](profiles/VALIDACION.md).
+La [comparación de traducciones](examples/nauscopio/docs/paridad-documental.md) permite revisar cantidades o ampliar la comprobación a estructura, versiones y fórmulas. REG-38 evita falsos avisos cuando solo una edición incluye `<body>`. El modo básico se conserva. La auditoría opcional con navegador utiliza Microsoft Edge estable con el aislamiento de Chromium solicitado explícitamente. Consulta las [pruebas y sus límites](profiles/VALIDACION.md).
 
 El núcleo de Antigravity, Gemini web, ChatGPT y Chat On Steroids reúne GOV, COD y CNT V11.2.4, TRA V1.0.2 y OPS V1.8. Las [directivas R3](examples/nauscopio/NAUSCOPIO-Directivas-IA-V11.2.4-R3.md) y [R5](profiles/chatgpt/Directivas-portables-R5.md) contienen el mismo texto. Usa una sola copia. Elige el [perfil](profiles/README.md) de tu plataforma para ver cómo aplicarlo.
 
@@ -42,7 +42,7 @@ nauscopio-antigravity-config/
 
 ### Árbol completo de archivos
 
-Inventario de los **188 archivos** de la edición del 23-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
+Inventario de los **188 archivos** de la edición del 24-12-2026. Se indican sus funciones y las versiones declaradas cuando constan; los archivos sin número propio se identifican por el commit del repositorio. Los perfiles reutilizan el núcleo común; Codex conserva R1.3 como instantánea histórica separada (OPS V1.6) y R1.4 como edición experimental (OPS V1.7). No mezclar ambos perfiles. No son fuentes normativas independientes. La carpeta `evals/` contiene la edición pública saneada de referencia metodológica de Evals V1.2 (14 archivos; el solucionario, las fases separadas de E6 y las trazas primarias permanecen en privado).
 
 <details>
 <summary>Ver el inventario completo de Antigravity, ChatGPT, Chat On Steroids, Codex, T3 y Evals V1.2 (188 archivos)</summary>

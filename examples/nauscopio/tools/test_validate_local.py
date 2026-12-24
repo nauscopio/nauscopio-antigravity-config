@@ -46,6 +46,59 @@ class DocumentPairTests(unittest.TestCase):
                     '<span>10 W</span></html>')
         self.assertEqual(self.diff(doc("es", 10), doc("en", 90), pair_numbers=True), "")
 
+    def test_optional_body_preserves_numeric_order(self):
+        def doc(lang, explicit, content):
+            if explicit:
+                content = f"<body>{content}</body>"
+            return f'<html lang="{lang}">{content}</html>'
+
+        for explicit in (True, False):
+            for content in ("<span>10 W</span><p>7 W</p>",
+                            "<span>10</span> W<p>7 W</p>3 W",
+                            "10 W<section><p>7 W</p></section>3 W"):
+                with self.subTest(explicit=explicit, content=content):
+                    es = doc("es", explicit, content)
+                    en = doc("en", not explicit, content)
+                    self.assertEqual(self.diff(es, en, pair_numbers=True), "")
+                    for changed in (content.replace("10", "90"), content.replace("7 W", "7 V"),
+                                    content.replace("10", "7").replace("<p>7", "<p>10")):
+                        other = doc("en", not explicit, changed)
+                        self.assertIn("cifras/unidades", self.diff(es, other, pair_numbers=True))
+                        self.assertEqual(self.diff(es, other), "")
+
+    def test_optional_body_strict_formula_and_numbers(self):
+        def doc(lang, explicit, formula):
+            text = ('<header>V2.1</header>' + formula + '<p>7 W</p>3 W<footer>V2.1</footer>')
+            head = '<head><script type="application/ld+json">{"@type":"TechArticle","version":"2.1"}</script></head>'
+            if explicit:
+                text = f"<body>{text}</body>"
+            return f'<html lang="{lang}">{head}{text}</html>'
+
+        for explicit in (True, False):
+            es = doc("es", explicit, "x = 10 + 2")
+            en = doc("en", not explicit, "x = 10 + 2")
+            with self.subTest(explicit=explicit):
+                self.assertEqual(self.diff(es, en, strict_pair=True), "")
+                self.assertIn("fórmula", self.diff(es, en.replace("10 +", "10 *"), strict_pair=True))
+                self.assertIn("cifras/unidades", self.diff(es, en.replace("3 W", "4 W"), strict_pair=True))
+
+    def test_optional_body_svg_title_is_content(self):
+        def doc(lang, explicit, title, power):
+            svg = f"<svg><title>{power} W</title></svg>"
+            if explicit:
+                svg = f"<body>{svg}</body>"
+            return f'<html lang="{lang}"><head><title>{title} W</title></head>{svg}</html>'
+
+        for left in (True, False):
+            for right in (True, False):
+                with self.subTest(left=left, right=right):
+                    es = doc("es", left, 1, 10)
+                    en = doc("en", right, 2, 10)
+                    changed = doc("en", right, 2, 90)
+                    self.assertEqual(self.diff(es, en, pair_numbers=True), "")
+                    self.assertIn("cifras/unidades", self.diff(es, changed, pair_numbers=True))
+                    self.assertIn("cifras/unidades", self.diff(es, changed, strict_pair=True))
+
     def test_linebreak_and_header_numbers(self):
         for shape in ('<p>5 W<br>{} W</p>', '<p>5 W<br/>{} W</p>',
                       '<header><p>{} W</p></header>', '<footer>{} W</footer>',

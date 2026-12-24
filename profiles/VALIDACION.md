@@ -1,4 +1,17 @@
-# Comprobaciones de V11.2.4 R2 · 23 de diciembre de 2026
+# Comprobaciones de V11.2.4 R3 · 24 de diciembre de 2026
+
+Esta revisión corrige [REG-38](../examples/nauscopio/docs/regresiones.md) sobre la [base R2](https://github.com/nauscopio/nauscopio-antigravity-config/tree/fa4560caf3d01a821aab8285067a02e9451b30e7). El núcleo y el adaptador de Chat On Steroids usan el mismo validador. Las baterías se solapan.
+
+| Estado | Prueba local | Resultado |
+| --- | --- | --- |
+| VERIFICADO | [Núcleo sin fuentes externas](../README.md#verificación-rápida-tras-descargar) | 172 de 172 pruebas. |
+| VERIFICADO | Núcleo con las cuatro fuentes de diseño verificadas por separado | 195 de 195 pruebas. |
+| VERIFICADO | [Chat On Steroids](chat-on-steroids/tools/README.md) con el motor incluido | 102 de 102 pruebas. |
+| VERIFICADO | [Paridad documental](../examples/nauscopio/docs/paridad-documental.md) | 29 pruebas de comparación. Con `--pair-numbers`, 10 W y 7 W en el mismo orden devuelven 0 aunque solo un idioma declare `<body>`. Cambiar 10 W por 90 W o intercambiar las cantidades devuelve 1. |
+| VERIFICADO | Integridad | Inventario público, enlaces locales y coincidencia de los portables R3 y R5. |
+| NO EJECUTADO | Blogger y navegador | La revisión afecta al validador estático. No se han publicado páginas ni activado perfiles. |
+
+## Comprobaciones de V11.2.4 R2 · 23 de diciembre de 2026
 
 El núcleo de esta edición incorpora GOV, COD y CNT V11.2.4, TRA V1.0.2 y OPS V1.8. Se preparó a partir de la [distribución anterior](https://github.com/nauscopio/nauscopio-antigravity-config/tree/f88669f46eaada5ee4afdbe1dd3a4d5955d15ad0). Los resultados de esta sección corresponden a pruebas locales con Python 3.12.16 y Node.js 26.15.1.
 

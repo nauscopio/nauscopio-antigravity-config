@@ -83,3 +83,7 @@ Aplicar COD-08 y TRA-05. Las pruebas sintéticas de tools/test_blogger.py cubren
 ## REG-37 · Cantidades en HTML sin cuerpo explícito
 
 Con `--pair-numbers`, comparar `<html lang="es"><span>10 W</span></html>` con `<html lang="en"><span>90 W</span></html>`. Debe devolver 1 con el aviso de cifras y unidades. Con 10 W en ambos casos debe devolver 0. La comparación básica no exige paridad numérica. El texto de títulos del documento, plantillas, estilos y scripts queda fuera del recuento de texto suelto. Las pruebas `DocumentPairTests` del [validador](../tools/test_validate_local.py) cubren también el modo estricto.
+
+## REG-38 · Orden de las cantidades cuando solo un idioma declara `<body>`
+
+Comparar `<html lang="es"><body><span>10 W</span><p>7 W</p></body></html>` con `<html lang="en"><span>10 W</span><p>7 W</p></html>` y repetir con `<body>` solo en inglés. Con `--pair-numbers`, ambos pares deben devolver 0. Si se cambia una cantidad, su unidad o el orden de los valores, deben devolver 1 con el aviso de cifras y unidades. El modo estricto debe conservar además la comparación de fórmulas. Las cantidades del título de un SVG cuentan aunque se omita el cuerpo. El título del documento queda fuera. Véanse las pruebas `test_optional_body_*` del [validador](../tools/test_validate_local.py).
