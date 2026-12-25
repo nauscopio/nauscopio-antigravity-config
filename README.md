@@ -6,7 +6,7 @@ La [comparación de traducciones](examples/nauscopio/docs/paridad-documental.md)
 
 El núcleo de Antigravity, Gemini web, ChatGPT y Chat On Steroids reúne GOV, COD y CNT V11.2.4, TRA V1.0.2 y OPS V1.8. Las [directivas R3](examples/nauscopio/NAUSCOPIO-Directivas-IA-V11.2.4-R3.md) y [R5](profiles/chatgpt/Directivas-portables-R5.md) contienen el mismo texto. Usa una sola copia. Elige el [perfil](profiles/README.md) de tu plataforma para ver cómo aplicarlo.
 
-La revisión incorpora la detección de caracteres que Blogger puede transformar en scripts ([REG-36](examples/nauscopio/tools/README.md#reg-36-en-html)) y la comparación entre los archivos probados y el índice de Git. La guía editorial pasa a V1.3.4. Se mantienen el adaptador CoS V1.6-R7 y las ediciones independientes de Codex y Evals.
+La revisión incorpora la detección de caracteres que Blogger puede transformar en scripts ([REG-36](examples/nauscopio/tools/README.md#reg-36-en-html)) y la comparación entre los archivos probados y el índice de Git. La guía editorial pasa a V1.3.6. Se mantienen el adaptador CoS V1.6-R7 y las ediciones independientes de Codex y Evals.
 
 Configuraciones públicas de **Antigravity/Gemini, ChatGPT, Chat On Steroids y Codex experimental** utilizadas en el proyecto **Nauscopio**. Basada en la edición saneada del 11-12-2026. Para agentes de IA, consulta [`llms.txt`](llms.txt).
 
@@ -22,7 +22,7 @@ nauscopio-antigravity-config/
 ├── examples/nauscopio/              # Núcleo común + perfil Antigravity R3
 │   ├── .agents/rules/               # GOV, COD, CNT, TRA, OPS
 │   ├── .agents/hooks/               # Hook Stop de Antigravity
-│   ├── .agents/skills/              # Editorial V1.3.4 (piloto), frontend V1.2.0, traducción, auditoría, release
+│   ├── .agents/skills/              # Editorial V1.3.6 (piloto), frontend V1.2.0, traducción, auditoría, release
 │   ├── AGENTS.md
 │   ├── DESIGN.md                    # V1.1.0
 │   ├── README.md                   # Inventario y activos externos fijados por SHA
@@ -117,7 +117,7 @@ nauscopio-antigravity-config/
 │       │       │   └── SKILL.md  # Auditoría técnica, científica y editorial
 │       │       ├── nauscopio-editorial/
 │       │       │   ├── correcciones-estilo.md  # Registro de patrones y correcciones del autor
-│       │       │   └── SKILL.md  # Edición editorial V1.3.4, bachillerato/ESO, piloto
+│       │       │   └── SKILL.md  # Edición editorial V1.3.6, bachillerato/ESO, piloto
 │       │       ├── nauscopio-frontend-design/
 │       │       │   ├── SKILL.md  # Diseño y usabilidad V1.2.0
 │       │       │   └── references/
@@ -332,7 +332,7 @@ Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen]
 - **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R7](profiles/chat-on-steroids/README.md). Política de selección y cuota actualizada para la transición de Chat/Work; [validación pública y límites](profiles/VALIDACION.md).
 - [T3 Code](profiles/t3/README.md) ofrece cuatro acciones de ejemplo para el proyecto. Se excluyen el historial y los ajustes personales.
 - **Codex (experimental):** [Nauscopio-Codex R1.4](profiles/codex-r1.4/README.md), OPS V1.7, preflight de integridad, perfiles separados; APTO CON RESERVAS para publicación documental, NO APTO para activación general o delegación (OPS-17 pendiente). [R1.3 histórica](profiles/codex/README.md) conserva OPS V1.6 sin cambios; no mezclar perfiles.
-- **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluida la [edición editorial V1.3.4](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La guía distingue correcciones expresas, propuestas y precedentes. Mantiene bachillerato por defecto y reserva la adaptación a ESO para peticiones expresas. Publicación documental para uso piloto, con reservas: sin prueba de carga automática ni superioridad pedagógica demostrada. Las copias de Codex R1.3/R1.4 conservan sus bytes originales. El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
+- **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluida la [edición editorial V1.3.6](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La guía protege los rótulos y permite elegir cambios por separado cuando el autor pide una comparación. Mantiene bachillerato por defecto y reserva la adaptación a ESO para peticiones expresas. Publicación documental para uso piloto, con reservas: sin prueba de carga automática ni superioridad pedagógica demostrada. Las copias de Codex R1.3/R1.4 conservan sus bytes originales. El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
 - [Mapa de perfiles](profiles/README.md) y [documentación oficial de Antigravity para agentes](https://antigravity.google/llms.txt).
 
 ## Instalación

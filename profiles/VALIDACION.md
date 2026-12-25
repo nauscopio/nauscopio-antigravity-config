@@ -1,3 +1,11 @@
+# Guía editorial V1.3.6 · 25 de diciembre de 2026
+
+La [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) protege los rótulos y la función de los bloques. Cuando se solicita una comparación, permite decidir por partes. Se mantiene el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) sin historial privado. La referencia editorial de R9 apunta a esta edición. Las instantáneas de Codex R1.3 y R1.4 permanecen intactas.
+
+- **VERIFICADO en el entorno local de Nauscopio.** Sesiones nuevas de Antigravity CLI, Codex CLI y Orca con Codex identificaron la versión y citaron la pauta de estructura al pedirles que consultaran la guía. En la frase de prueba conservaron el rótulo y la incertidumbre.
+- **Ensayo exploratorio.** Tres revisiones con IA sobre seis pasajes nuevos y un control, con dos lecturas sin identificar las versiones. La V1.3.6 conservó literalmente los cinco rótulos examinados. El ensayo no demuestra superioridad general ni comprensión humana.
+- **NO EJECUTADO.** Activación espontánea sin indicación de consultar la guía, recarga de conversaciones abiertas e instalación desde este repositorio en otros equipos.
+
 # Guía editorial V1.3.4 · 24 de diciembre de 2026
 
 Se ha cotejado la [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) con la versión local V1.3.4. El [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) conserva los criterios, los ejemplos ficticios y la adaptación pedagógica. Se han excluido las entradas privadas del autor.
