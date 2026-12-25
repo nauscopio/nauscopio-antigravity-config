@@ -1,3 +1,11 @@
+# Guía editorial V1.3.11 · 25 de diciembre de 2026
+
+La [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) adapta la intervención a la función del pasaje. La sección 3 exige conservar el alcance de cada afirmación y distinguir intención, posibilidad, expectativa y garantía. Se mantiene el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) sin historial privado.
+
+- **Criterio de aceptación para el alcance.** Al simplificar una comparación de prestaciones eléctricas, la conclusión debe seguir limitada a esas prestaciones.
+- **Criterio de aceptación para el compromiso.** Si la documentación pretende facilitar una comprobación, la edición debe conservar el propósito y sus condiciones sin prometer que el lector conseguirá comprobar el resultado.
+- **Alcance del piloto.** El ensayo de artículos completos comparó las versiones 1.3.6, 1.3.7 y 1.3.10. Motivó estos dos ajustes. No mide la comprensión de lectores humanos ni prueba la carga automática. Las ediciones independientes de Codex permanecen intactas.
+
 # Guía editorial V1.3.6 · 25 de diciembre de 2026
 
 La [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) protege los rótulos y la función de los bloques. Cuando se solicita una comparación, permite decidir por partes. Se mantiene el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) sin historial privado. La referencia editorial de R9 apunta a esta edición. Las instantáneas de Codex R1.3 y R1.4 permanecen intactas.
