@@ -7,6 +7,7 @@ Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](
 | Entorno | Entrada |
 | --- | --- |
 | Antigravity / Gemini | [Configuración global y proyecto](../README.md) |
+| Orca con Codex | [Consulta editorial](#orca-con-codex) · [Fragmento de AGENTS.md](orca/AGENTS.md) |
 | T3 Code | [Cuatro acciones para el proyecto](t3/README.md) |
 | ChatGPT personal y proyecto | [ChatGPT R2 / R9](chatgpt/README.md) |
 | Chat On Steroids | [CoS R9 y adaptador V1.6-R7](chat-on-steroids/README.md) |
@@ -14,5 +15,19 @@ Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](
 | Codex histórico | [R1.3, hooks y pruebas](codex/README.md) · instantánea OPS V1.6 congelada |
 
 Las copias públicas conservan las instrucciones reutilizables; se generalizan las rutas, ejemplos y observaciones ligadas a una cuenta. No se distribuyen credenciales, memorias, configuraciones MCP operativas, historiales privados, informes en curso ni registros internos de validación. Los nombres de modelos no acreditan acceso. No se cambian permisos ni se instala nada automáticamente.
+
+## Orca con Codex
+
+Integra el [fragmento editorial](orca/AGENTS.md) en el `AGENTS.md` de la raíz del espacio de trabajo. Conserva las demás instrucciones del proyecto. El fragmento presupone que la carpeta `.agents` está dentro de `taller/`. Ajusta las dos rutas antes de usarlo.
+
+| Raíz abierta en Orca | Prefijo de las dos rutas |
+| --- | --- |
+| Espacio de mantenimiento con la carpeta de trabajo `taller/` | `taller/.agents/` |
+| Raíz del repositorio público | `examples/nauscopio/.agents/` |
+| Carpeta `examples/nauscopio/` | `.agents/` |
+
+Comprueba que se pueden leer la [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La regla se aplica a la edición de textos de Nauscopio en ese espacio. No requiere instalar el perfil experimental de Codex ni cambiar permisos.
+
+Abre un chat nuevo y pide una corrección breve sin nombrar los archivos. Antes de dar por buena la activación, verifica en las herramientas que se leyeron ambos textos antes de responder. Para revertir el cambio, retira solo el fragmento añadido.
 
 [Comprobaciones reproducibles y alcance](VALIDACION.md).

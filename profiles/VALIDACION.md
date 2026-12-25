@@ -1,3 +1,14 @@
+# Orca con Codex · Consulta editorial · 25 de diciembre de 2026
+
+**VERIFICADO en el espacio de mantenimiento de Nauscopio.** Se repitieron dos encargos en chats nuevos, sin pedir la lectura de la guía ni mencionar su versión. Se usaron las rutas con `taller/` del [fragmento de AGENTS.md](orca/AGENTS.md).
+
+| Encargo | Antes de añadir la regla | Después |
+| --- | --- | --- |
+| Pulir un párrafo y devolver solo el texto | Sin lectura observada | Guía y registro completos |
+| Revisar una entradilla | Consulta de ambos archivos | Guía y registro completos |
+
+Las salidas de las herramientas se cotejaron con el contenido local de la guía V1.3.11 y del registro. Las dos sesiones posteriores consultaron primero la guía y después el registro. La prueba acredita la lectura a petición de las instrucciones del proyecto en esos casos. No acredita precarga universal ni recarga de chats abiertos. El registro público omite el historial privado. No se ensayaron los otros prefijos del [ejemplo de configuración](README.md#orca-con-codex).
+
 # Guía editorial V1.3.11 · 25 de diciembre de 2026
 
 La [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) adapta la intervención a la función del pasaje. La sección 3 exige conservar el alcance de cada afirmación y distinguir intención, posibilidad, expectativa y garantía. Se mantiene el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) sin historial privado.
