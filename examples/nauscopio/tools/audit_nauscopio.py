@@ -1720,7 +1720,8 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         future_map = {pool.submit(fetch_url, u, args.timeout): u for u in target_urls}
         for fut in as_completed(future_map):
-            u = future_map[fut]
+            # Each completed future owns its HTTP response until released.
+            u = future_map.pop(fut)
             st, final_u, body, err = fut.result()
             if st in (0, 401, 403, 429) or is_rate_limited_response(st, final_u):
                 pa = PageAudit(url=u, final_url=final_u, status_code=0, error=err)
@@ -1728,6 +1729,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 pa = analyze_page_html(u, body, status_code=st, final_url=final_u)
             pages.append(pa)
+            del fut, body
 
     pages.sort(key=lambda p: p.url)
     unavailable_count = sum(p.status_code == 0 for p in pages)
