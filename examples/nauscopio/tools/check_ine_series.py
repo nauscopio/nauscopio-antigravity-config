@@ -85,6 +85,7 @@ def read_series(path, variable=None):
         if not set(required).issubset(header):
             raise Invalid(f"{path.name}: faltan columnas de la serie regional")
         indices = [header.index(col) for col in required]
+        previous_name = None
         for row in reader:
             if not row:
                 continue
@@ -95,11 +96,14 @@ def read_series(path, variable=None):
             if variable is not None and second != variable:
                 raise Invalid(f"REG-34 {loc}: se esperaba {variable}")
             period = third if variable is not None else second
-            territory = key(name)
-            if variable is None:
-                territory = REPORT_NAMES.get(territory, territory)
-            if not valid_label(territory):
-                raise Invalid(f"REG-32 {loc}: se necesita el código y la denominación completa")
+            # Reutilizar solo el rótulo idéntico de la fila anterior.
+            if name != previous_name:
+                territory = key(name)
+                if variable is None:
+                    territory = REPORT_NAMES.get(territory, territory)
+                if not valid_label(territory):
+                    raise Invalid(f"REG-32 {loc}: se necesita el código y la denominación completa")
+                previous_name = name
             if not name or not re.fullmatch("[0-9]{4}", period):
                 raise Invalid(f"REG-32 {loc}: territorio o año inválido")
             # Las magnitudes están fijadas por el esquema. Comprobar antes de asignar.
