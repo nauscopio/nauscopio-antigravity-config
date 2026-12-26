@@ -775,19 +775,22 @@ def audit_cross_page(
     # 1. Mirror hreflang reciprocity (GOV-03, COD-07.C, CNT-05)
     # Resolve each target's return links only as far as the first match.
     # An invalid later href must not raise until a lookup reaches it.
+    # Share the inventory keys: expanding short relative links under a long
+    # path must not retain a separate copy of the full URL for every edge.
+    inventory_urls = {url: url for url in page_map}
     returns: dict[str, tuple[set[str], Iterator[tuple[str, str]]]] = {}
 
-    def links_back(target_url: str, target: PageAudit, source: str) -> bool:
-        if target_url not in returns:
-            returns[target_url] = set(), iter(target.hreflangs)
-        seen, remaining = returns[target_url]
+    def links_back(target: PageAudit, source: str) -> bool:
+        if target.url not in returns:
+            returns[target.url] = set(), iter(target.hreflangs)
+        seen, remaining = returns[target.url]
         if source in seen:
             return True
         for _, href in remaining:
             if not href:
                 continue
-            destination = normalize_url(urljoin(target.url, href))
-            if destination in page_map:
+            destination = inventory_urls.get(normalize_url(urljoin(target.url, href)))
+            if destination is not None:
                 seen.add(destination)
             if destination == source:
                 return True
@@ -832,7 +835,7 @@ def audit_cross_page(
                 )
                 continue
             if hl.lower() != "x-default":
-                if not links_back(target_url, target_page, norm_a):
+                if not links_back(target_page, norm_a):
                     findings.append(
                         Finding(
                             rule_id="COD-07.C/CNT-05",

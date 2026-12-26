@@ -193,6 +193,37 @@ class AuditNauscopioTests(unittest.TestCase):
         findings, _ = aud.audit_cross_page([a, target])
         self.assertEqual([f.url for f in findings], [a.url, a.url])
 
+    def test_reciprocity_does_not_retain_expanded_relative_urls_per_link(self):
+        class TrackedURL(str):
+            pass
+
+        root = "https://example.org/" + "x" * 4096 + "/"
+        names = [str(i) for i in range(8)]
+        pages = [aud.PageAudit(root + name, status_code=200,
+                               hreflangs=[("en", other + "?track") for other in names])
+                 for name in names]
+        pages[-1].hreflangs.append(("x-default", "0?check"))
+        normalize = aud.normalize_url
+        refs = []
+        retained = []
+
+        def track(url):
+            value = normalize(url)
+            if url.endswith("?track"):
+                value = TrackedURL(value)
+                refs.append(weakref.ref(value))
+            elif url.endswith("?check"):
+                # Sample during the crossing, before the local index is released.
+                gc.collect()
+                retained.append(sum(ref() is not None for ref in refs))
+            return value
+
+        with patch.object(aud, "normalize_url", track):
+            self.assertEqual(aud.audit_cross_page(pages, check_orphans=False), ([], []))
+        self.assertTrue(refs)
+        self.assertTrue(retained)
+        self.assertLessEqual(max(retained), len(pages) + 1)
+
     def test_reciprocity_stops_before_malformed_link_and_resumes_in_order(self):
         a, b, t = ("https://example.org/" + name for name in "abt")
         first = aud.PageAudit(a, status_code=200, hreflangs=[("en", t)] * 2)
