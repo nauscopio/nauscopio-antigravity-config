@@ -47,6 +47,25 @@ class RegionalChecks(unittest.TestCase):
         self.assertIn(message, log.getvalue())
         return log.getvalue()
 
+    def test_consecutive_years_reuse_only_the_territory(self):
+        from unittest.mock import patch
+
+        path = self.root / "empleo.csv"
+        header, first, other, *_ = EMP.splitlines()
+        second = first.replace("2025", "2024").replace("2.289", "2.000")
+        rows = [header, first, second, other]
+        path.write_text("\n".join(rows), encoding="utf-8")
+        with patch.object(check, "valid_label", wraps=check.valid_label) as label:
+            data = check.read_series(path, check.EMP)
+            self.assertEqual(label.call_count, 2)
+        self.assertEqual(data[("10 comunitat valenciana", 2024)], 2000)
+        self.assertEqual(data[("10 comunitat valenciana", 2025)], 2289)
+        for row, error in ((first, "REG-33"), (other.replace("2025", "2024").replace("807,3", "x"), "REG-34"),
+                           (other.replace("2025", "abc"), "REG-32")):
+            path.write_text("\n".join([*rows, row]), encoding="utf-8")
+            with self.assertRaisesRegex(check.Invalid, error):
+                check.read_series(path, check.EMP)
+
     def test_exact_name_in_either_order(self):
         header, *rows = EMP.splitlines()
         for order in (rows, rows[::-1]):
