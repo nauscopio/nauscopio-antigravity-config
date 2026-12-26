@@ -164,6 +164,9 @@ def private_path_present(text):
     # Las entidades solo requieren otra inspección si cambian el texto.
     values = (text,) if decoded == text else (text, decoded)
     for value in values:
+        # Las tres expresiones requieren alguna barra. Evita recorrer listas largas de puntos.
+        if len(value) >= 4096 and "/" not in value and "\\" not in value:
+            continue
         if PRIVATE_PATH.search(value) or NETWORK_LOCAL_PATH.search(value):
             return True
         for match in ABSOLUTE_WINDOWS_PATH.finditer(value):
