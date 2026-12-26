@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import gc
+import weakref
 import sys
 import hashlib
 import io
+from concurrent.futures import Future
 from contextlib import redirect_stdout
 from pathlib import Path
 import unittest
@@ -453,6 +456,58 @@ class AuditNauscopioTests(unittest.TestCase):
                          fetch_fn=css, required_pages=[other], **options)[1].status, "FALLIDO")
         self.assertEqual(aud.verify_expected_sha([page], VALID_SHA, fetch_fn=css,
                          required_pages=[other], **options)[1].status, "NO EJECUTADO")
+
+    def test_processed_responses_released_during_analysis(self):
+        class Body(str):
+            pass
+
+        # Complete every download before analysis. No worker can still own a result.
+        def submit(pool, fn, *args):
+            future = Future()
+            future.set_result(fn(*args))
+            return future
+
+        base = "https://example.org"
+        urls = [f"{base}/p/{i}.html" for i in range(3)]
+        robots = f"User-agent: *\nDisallow: /search\nSitemap: {base}/sitemap.xml\nSitemap: {base}/sitemap-pages.xml"
+        processed = []
+
+        def fetch(url, timeout):
+            if url.endswith("/robots.txt"):
+                return 200, url, robots, ""
+            return 200, url, Body(make_valid_page(url)), ""
+
+        analyze = aud.analyze_page_html
+        cross_page = aud.audit_cross_page
+
+        def assert_released():
+            gc.collect()
+            self.assertTrue(all(ref() is None for ref in processed), "Processed body retained")
+
+        def inspect_page(url, body, **kwargs):
+            assert_released()
+            page = analyze(url, body, **kwargs)
+            processed.append(weakref.ref(body))
+            return page
+
+        def check(pages, **kwargs):
+            self.assertEqual([p.url for p in pages], urls)
+            self.assertEqual(len(processed), len(urls))
+            assert_released()
+            return cross_page(pages, **kwargs)
+
+        args = ["--base-url", base, "--skip-soft-404"]
+        for url in reversed(urls):
+            args.extend(["--url", url])
+        with (
+            patch.object(aud.ThreadPoolExecutor, "submit", submit),
+            patch.object(aud, "fetch_url", fetch),
+            patch.object(aud, "analyze_page_html", inspect_page),
+            patch.object(aud, "audit_cross_page", side_effect=check) as cross,
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(aud.main(args), 0)
+        cross.assert_called_once()
 
     def test_main_returns_defect_or_incomplete_without_network(self):
         base = "https://nauscopio.blogspot.com"
