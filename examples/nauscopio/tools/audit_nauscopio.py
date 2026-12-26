@@ -216,6 +216,7 @@ class PageParser(HTMLParser):
         self.visible_markers: list[str] = []
 
         self._tag_stack: list[str] = []
+        self._ignored_depth = 0
         self._p52_depth: int = 0
         self._filter_pills_depth: int = 0
         self._in_json_ld: bool = False
@@ -225,6 +226,7 @@ class PageParser(HTMLParser):
         self._in_h3: bool = False
         self._h3_buf: list[str] = []
 
+    _IGNORED_TAGS = frozenset({"script", "style", "code", "pre"})
     _VOID_TAGS: frozenset[str] = frozenset(
         {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
     )
@@ -244,6 +246,8 @@ class PageParser(HTMLParser):
         is_void = t in self._VOID_TAGS
         if not is_void:
             self._tag_stack.append(t)
+            if t in self._IGNORED_TAGS:
+                self._ignored_depth += 1
 
         if t == "html" and not self.html_lang:
             self.html_lang = ad.get("lang", "").strip()
@@ -342,8 +346,9 @@ class PageParser(HTMLParser):
         t = tag.lower()
         if t in self._VOID_TAGS:
             return
-        if self._tag_stack:
-            self._tag_stack.pop()
+        # A mismatched close still removes the actual top of the stack.
+        if self._tag_stack and self._tag_stack.pop() in self._IGNORED_TAGS:
+            self._ignored_depth -= 1
 
         if t == "div" and self._p52_depth > 0:
             self._p52_depth -= 1
@@ -379,8 +384,7 @@ class PageParser(HTMLParser):
         if self._filter_pills_depth > 0:
             self.filter_pills_texts.append(data)
 
-        ignored_tags = {"script", "style", "code", "pre"}
-        if not any(tag in ignored_tags for tag in self._tag_stack):
+        if not self._ignored_depth:
             m = VISIBLE_MARKER_RE.search(data)
             if m:
                 self.visible_markers.append(m.group(1))
