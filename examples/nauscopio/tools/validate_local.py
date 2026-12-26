@@ -161,7 +161,9 @@ NETWORK_LOCAL_PATH = re.compile(
 def private_path_present(text):
     decoded = unescape(text)
     # The original Users pattern has explicit placeholder exemptions. Preserve them.
-    for value in (text, decoded):
+    # Las entidades solo requieren otra inspección si cambian el texto.
+    values = (text,) if decoded == text else (text, decoded)
+    for value in values:
         if PRIVATE_PATH.search(value) or NETWORK_LOCAL_PATH.search(value):
             return True
         for match in ABSOLUTE_WINDOWS_PATH.finditer(value):

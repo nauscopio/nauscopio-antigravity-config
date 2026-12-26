@@ -328,6 +328,15 @@ class DocumentPairTests(unittest.TestCase):
 
 
 class ValidateLocalTests(unittest.TestCase):
+    def test_private_paths_scan_distinct_representations(self):
+        for text, scans in (("<p>Texto</p>", 1), ("A & B", 1), ("A &amp; B", 2)):
+            with self.subTest(text=text), patch.object(vl, "PRIVATE_PATH", wraps=vl.PRIVATE_PATH) as pattern:
+                self.assertFalse(vl.private_path_present(text))
+                self.assertEqual(pattern.search.call_count, scans)
+        # Una ruta puede aparecer solo antes o solo después de decodificar.
+        self.assertTrue(vl.private_path_present("&#65;/home/demo/file"))
+        self.assertTrue(vl.private_path_present("&#47;home/demo/file"))
+
     def _write_and_validate(self, filename, content):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / filename
