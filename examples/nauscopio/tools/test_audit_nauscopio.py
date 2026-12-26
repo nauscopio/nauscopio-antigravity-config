@@ -172,6 +172,40 @@ class AuditNauscopioTests(unittest.TestCase):
         self.assertIn("CNT-01", rules)
         self.assertIn("CNT-06", rules)
 
+    def test_reciprocity_reuses_prefix_and_keeps_duplicate_findings(self):
+        def page(name, *links):
+            return aud.PageAudit(
+                url=f"https://example.org/p/{name}", status_code=200,
+                hreflangs=[("en", link) for link in links],
+            )
+
+        a, b, c = page("a", "t", "t"), page("b", "t"), page("c", "t", "t")
+        target = page("t", "", "b#part", "/p/a?m=1")
+        target.final_url = "https://example.org/other/t"
+        with patch.object(aud, "urljoin", wraps=aud.urljoin) as join:
+            findings, _ = aud.audit_cross_page([a, b, c, target])
+        self.assertEqual([(f.url, f.rule_id) for f in findings],
+                         [(c.url, "COD-07.C/CNT-05")] * 2)
+        # Each non-empty link needs at most one forward and one reverse lookup.
+        self.assertLessEqual(join.call_count, 2 * 7)
+
+        target.hreflangs.clear()
+        findings, _ = aud.audit_cross_page([a, target])
+        self.assertEqual([f.url for f in findings], [a.url, a.url])
+
+    def test_reciprocity_stops_before_malformed_link_and_resumes_in_order(self):
+        a, b, t = ("https://example.org/" + name for name in "abt")
+        first = aud.PageAudit(a, status_code=200, hreflangs=[("en", t)] * 2)
+        second = aud.PageAudit(b, status_code=200, hreflangs=[("es", t)])
+        target = aud.PageAudit(t, status_code=200,
+                               hreflangs=[("x-default", a), ("es", "http://[")])
+        with patch.object(aud, "urljoin", wraps=aud.urljoin) as join:
+            with self.assertRaises(ValueError):
+                aud.audit_cross_page([first, second, target])
+        # Only the query from b needs the invalid suffix.
+        self.assertEqual([call.args for call in join.call_args_list][-2:],
+                         [(b, t), (t, "http://[")])
+
     def test_hreflang_reciprocity_pass_and_fail(self) -> None:
         es_url = "https://nauscopio.blogspot.com/p/test-es.html"
         en_url = "https://nauscopio.blogspot.com/p/test-en.html"
