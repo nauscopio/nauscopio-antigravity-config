@@ -20,7 +20,7 @@ from pathlib import Path
 import re
 import sys
 import time
-from typing import Any
+from typing import Any, Iterator
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urljoin, urlparse, urlunparse
 from urllib.request import Request, urlopen
@@ -773,6 +773,29 @@ def audit_cross_page(
             front_by_lang[FRONT_PAGES[slug]] = p
 
     # 1. Mirror hreflang reciprocity (GOV-03, COD-07.C, CNT-05)
+    # Resolve each target's return links only as far as the first match.
+    # An invalid later href must not raise until a lookup reaches it.
+    # Share the inventory keys: expanding short relative links under a long
+    # path must not retain a separate copy of the full URL for every edge.
+    inventory_urls = {url: url for url in page_map}
+    returns: dict[str, tuple[set[str], Iterator[tuple[str, str]]]] = {}
+
+    def links_back(target: PageAudit, source: str) -> bool:
+        if target.url not in returns:
+            returns[target.url] = set(), iter(target.hreflangs)
+        seen, remaining = returns[target.url]
+        if source in seen:
+            return True
+        for _, href in remaining:
+            if not href:
+                continue
+            destination = inventory_urls.get(normalize_url(urljoin(target.url, href)))
+            if destination is not None:
+                seen.add(destination)
+            if destination == source:
+                return True
+        return False
+
     for page in pages:
         if page.status_code != 200:
             continue
@@ -812,12 +835,7 @@ def audit_cross_page(
                 )
                 continue
             if hl.lower() != "x-default":
-                reciprocal = any(
-                    normalize_url(urljoin(target_page.url, t_href)) == norm_a
-                    for _, t_href in target_page.hreflangs
-                    if t_href
-                )
-                if not reciprocal:
+                if not links_back(target_page, norm_a):
                     findings.append(
                         Finding(
                             rule_id="COD-07.C/CNT-05",
