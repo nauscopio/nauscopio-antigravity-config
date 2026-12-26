@@ -134,8 +134,10 @@ def _check_attr_jsdelivr(tag, attr_name, attr_val, findings, *, line=None):
 
 
 def check_jsdelivr(text, findings):
-    for match in JSDELIVR_UNPINNED.finditer(text):
-        findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
+    # Sin esta subcadena obligatoria, cada URL puede volver a recorrer el resto del CSS.
+    if re.search(r"@(?:main|latest)", text, re.IGNORECASE):
+        for match in JSDELIVR_UNPINNED.finditer(text):
+            findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
     for match in JSDELIVR_NAUSCOPIO.finditer(text):
         ref = match.group(1)
         if ref is None or ref == "":
