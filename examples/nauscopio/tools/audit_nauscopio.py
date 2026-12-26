@@ -215,8 +215,8 @@ class PageParser(HTMLParser):
         self.filter_pills_texts: list[str] = []
         self.visible_markers: list[str] = []
 
-        self._tag_stack: list[str] = []
-        self._ignored_depth = 0
+        # Each level inherits marker exclusion. Keep the document level on stray closes.
+        self._marker_exclusions: list[bool] = [False]
         self._p52_depth: int = 0
         self._filter_pills_depth: int = 0
         self._in_json_ld: bool = False
@@ -245,9 +245,7 @@ class PageParser(HTMLParser):
         ad = _attr_map(attrs)
         is_void = t in self._VOID_TAGS
         if not is_void:
-            self._tag_stack.append(t)
-            if t in self._IGNORED_TAGS:
-                self._ignored_depth += 1
+            self._marker_exclusions.append(self._marker_exclusions[-1] or t in self._IGNORED_TAGS)
 
         if t == "html" and not self.html_lang:
             self.html_lang = ad.get("lang", "").strip()
@@ -346,9 +344,9 @@ class PageParser(HTMLParser):
         t = tag.lower()
         if t in self._VOID_TAGS:
             return
-        # A mismatched close still removes the actual top of the stack.
-        if self._tag_stack and self._tag_stack.pop() in self._IGNORED_TAGS:
-            self._ignored_depth -= 1
+        # A mismatched close still removes exactly one open level.
+        if len(self._marker_exclusions) > 1:
+            self._marker_exclusions.pop()
 
         if t == "div" and self._p52_depth > 0:
             self._p52_depth -= 1
@@ -384,7 +382,7 @@ class PageParser(HTMLParser):
         if self._filter_pills_depth > 0:
             self.filter_pills_texts.append(data)
 
-        if not self._ignored_depth:
+        if not self._marker_exclusions[-1]:
             m = VISIBLE_MARKER_RE.search(data)
             if m:
                 self.visible_markers.append(m.group(1))

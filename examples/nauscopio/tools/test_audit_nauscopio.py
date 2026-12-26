@@ -71,7 +71,7 @@ class PageParserMarkerTests(unittest.TestCase):
 
         parser = aud.PageParser()
         parser.feed("<ul>" + "<li>x" * 100)
-        parser._tag_stack = Stack(parser._tag_stack)
+        parser._marker_exclusions = Stack(parser._marker_exclusions)
         parser.feed("TODO<pre>[[</pre>pendiente de redactar")
         parser.close()
         self.assertEqual(parser.visible_markers, ["TODO", "pendiente de redactar"])
@@ -91,20 +91,27 @@ class PageParserMarkerTests(unittest.TestCase):
         parser.close()
         self.assertEqual(parser.visible_markers, ["[[", "TODO", "pendiente de redactar"])
 
-    def test_ignored_depth_tracks_the_actual_stack(self):
+    def test_marker_exclusions_match_open_ancestors(self):
         parser = aud.PageParser()
-        chunks = (
-            "</pre>", "<pre>", "<co", "de>", "<br>", "<img/>", "<b>", "</code>",
-            None, "</div>", "<style>", "</style>", "<script>", "</script>", "</pre>",
+        # Expected open tags follow the original one-pop rule, even for mismatched closes.
+        steps = (
+            ("</pre>", ""), ("<pre>", "pre"), ("<co", "pre"), ("de>", "pre code"),
+            ("<br>", "pre code"), ("<img/>", "pre code"), ("<b>", "pre code b"),
+            ("</code>", "pre code"), (None, "pre code"), ("</div>", "pre"),
+            ("<style>", "pre style"), ("</style>", "pre"), ("</pre>", ""),
+            ("<script>", "script"), ("</script>", ""), ("<div>", "div"),
+            ("<pre/>", "div"), ("<code>", "div code"), ("</div>", "div"),
         )
-        for chunk in chunks:
-            with self.subTest(chunk=chunk):
+        for chunk, opened in steps:
+            with self.subTest(chunk=chunk, opened=opened):
                 if chunk is None:
                     parser.reset()
                 else:
                     parser.feed(chunk)
-                expected = sum(tag in {"pre", "code", "script", "style"} for tag in parser._tag_stack)
-                self.assertEqual(parser._ignored_depth, expected)
+                tags = opened.split()
+                expected = [any(t in {"pre", "code", "script", "style"} for t in tags[:i])
+                            for i in range(len(tags) + 1)]
+                self.assertEqual(parser._marker_exclusions, expected)
 
     def test_incremental_feed_and_reset_keep_open_tags(self):
         parser = aud.PageParser()
