@@ -456,6 +456,206 @@ class ValidateLocalTests(unittest.TestCase):
         safe = r"<p>Ejemplo: C:\Users\&lt;usuario&gt;\proyecto o /home/usuario/repo</p>"
         self.assertEqual(self._write_and_validate("safe.html", safe), [])
 
+    def test_check_js_independent_scripts(self):
+        codes = [
+            "const x = 1;", "const x = 2;", "throw Error('centinela');",
+            "\ufeffconst café = '🛶';\r\n// fin", "let a = 1\u2028let b = 2\u2029",
+            "const require = 1;", "return 1;", "const = ;", "export default 1;",
+            "/*", "*/", "with ({}) {}", "const a = 1;\nconst a = 2;",
+        ]
+        blocks = [(False, i, code) for i, code in enumerate(codes, 1)]
+        findings = []
+        with patch.object(subprocess, "run", wraps=subprocess.run) as invoke:
+            vl.check_js_syntax(blocks, findings)
+        self.assertEqual(invoke.call_count, 1)
+        self.assertEqual(invoke.call_args.kwargs["timeout"], 15)
+        self.assertEqual(findings, [
+            f"COD-03: error de sintaxis JS (script, bloque en L{i})"
+            for i in (7, 8, 9, 10, 11, 13)
+        ])
+
+    def test_check_js_mixed_html(self):
+        html = "\r\n".join([
+            '<script type="application/json">not JS</script>',
+            '<script src="local.js"></script>',
+            '<script>const x = 1;</script>', '<script>const = ;</script>',
+            '<script type="module">export default 7</script>',
+            '<script type="module">with ({}) {}</script>',
+            '<script>  </script>', '<script>void 0</script>',
+            '<script>throw 1;</script>',
+        ])
+        with patch.object(Path, "read_text", return_value=html):
+            self.assertEqual(validate(Path("mixed.html"), check_js=True), [
+                "COD-03: error de sintaxis JS (script, bloque en L4)",
+                "COD-03: error de sintaxis JS (module, bloque en L6)",
+                "COD-03: bloque JS vacío (L7)",
+            ])
+
+    def test_check_js_recover_batch_cli(self):
+        html = "\n".join(f"<script>{code}</script>" for code in ("void 0", "const = ;", "void 0"))
+        run = subprocess.run
+        for failure, reason in [
+            (subprocess.TimeoutExpired("node", 15), "en L1 (TimeoutExpired)"),
+            (BrokenPipeError(), "en L1 (BrokenPipeError)"),
+            (subprocess.CompletedProcess([], 1, b"", b"RangeError"), "terminó con código 1 en L1"),
+            (subprocess.CompletedProcess([], 0, b"11", b""), "respuesta inválida de Node.js en L1"),
+            (subprocess.CompletedProcess([], 0, b"0x1", b""), "respuesta inválida de Node.js en L1"),
+        ]:
+            calls = []
+
+            def fail_once(*args, **kwargs):
+                calls.append(kwargs["input"])
+                if len(calls) == 1:
+                    if isinstance(failure, Exception):
+                        raise failure
+                    return failure
+                return run(*args, **kwargs)
+
+            err = StringIO()
+            with self.subTest(failure=failure), patch.object(Path, "read_text", return_value=html), \
+                    patch.object(subprocess, "run", fail_once), redirect_stdout(StringIO()), redirect_stderr(err):
+                self.assertEqual(main(["caso.html", "--check-js"]), 1)
+                self.assertEqual(calls[1:], [b"void 0", b"const = ;", b"void 0"])
+                first, second = err.getvalue().splitlines()
+                self.assertIn("SIN ACCESO:", first)
+                self.assertIn(reason, first)
+                self.assertEqual(second, "caso.html: COD-03: error de sintaxis JS (script, bloque en L2)")
+
+    def test_check_js_recover_later_errors(self):
+        blocks = [(False, 1, "const ="), (False, 2, "void 0"), (False, 3, "return 1;")]
+        syntax = subprocess.CompletedProcess([], 1, b"", b"SyntaxError")
+        responses = [BrokenPipeError(), syntax, OSError(), syntax]
+        findings = []
+        with patch.object(subprocess, "run", side_effect=responses):
+            vl.check_js_syntax(blocks, findings)
+        self.assertEqual(findings, [
+            "SIN ACCESO: Node.js en L1 (BrokenPipeError)",
+            "COD-03: error de sintaxis JS (script, bloque en L1)",
+            "SIN ACCESO: Node.js en L2 (OSError)",
+            "COD-03: error de sintaxis JS (script, bloque en L3)",
+        ])
+
+    def test_check_js_recovery_deadline(self):
+        blocks = [(False, line, "void 0") for line in range(1, 65)]
+        findings = []
+        with patch("time.monotonic", side_effect=[0, 1] + [16] * 63), \
+                patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("node", 15)) as invoke:
+            vl.check_js_syntax(blocks, findings)
+        self.assertEqual([call.kwargs["timeout"] for call in invoke.call_args_list], [15, 14])
+        self.assertEqual(findings, [
+            f"SIN ACCESO: Node.js en L{line} (TimeoutExpired)" for line in range(1, 65)
+        ])
+
+    def test_check_js_one_shot_triples(self):
+        for outer in (list, tuple, iter):
+            with self.subTest(outer=outer):
+                findings = []
+                blocks = outer([iter((False, 1, "=")), iter((False, 2, "0"))])
+                vl.check_js_syntax(blocks, findings)
+                self.assertEqual(findings, ["COD-03: error de sintaxis JS (script, bloque en L1)"])
+
+    def test_check_js_windows_payload_bytes(self):
+        # Contar el JSON real, incluidos corchetes, comillas, separadores y escapes.
+        for marker in ("", "🛶", '"', "\\", "\n", "\x00"):
+            first = "/*" + marker + "*/"
+            overhead = len(json.dumps([first, "/**/"], ensure_ascii=False).encode("utf-8"))
+            for extra in (0, 1):
+                second = "/*" + "x" * (2048 - overhead + extra) + "*/"
+                blocks = [(False, 1, first), (False, 2, second)]
+                payload = json.dumps([first, second], ensure_ascii=False).encode("utf-8")
+                with self.subTest(marker=marker, extra=extra), patch.object(vl.sys, "platform", "win32"), \
+                        patch.object(vl.shutil, "which", return_value="node"), \
+                        patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
+                            [], 0, b"00" if not extra else b"", b"")) as invoke:
+                    findings = []
+                    vl.check_js_syntax(blocks, findings)
+                    self.assertEqual(findings, [])
+                    self.assertEqual([call.kwargs["input"] for call in invoke.call_args_list],
+                                     [payload] if not extra else [first.encode(), second.encode()])
+
+    def test_check_js_windows_order_and_recovery(self):
+        large = "/*" + "x" * 3000 + "*/"
+        sources = [large, large, "void 0", "const =", large, "=", "'\ud800'"]
+        blocks = [iter((False, i, code)) for i, code in enumerate(sources, 1)]
+        ok = subprocess.CompletedProcess([], 0, b"", b"")
+        bad = subprocess.CompletedProcess([], 1, b"", b"SyntaxError")
+        responses = [ok, ok, BrokenPipeError(), ok, bad, ok, bad]
+        findings = []
+        with patch.object(vl.sys, "platform", "win32"), patch.object(vl.shutil, "which", return_value="node"), \
+                patch.object(subprocess, "run", side_effect=responses) as invoke, \
+                self.assertRaises(UnicodeEncodeError):
+            vl.check_js_syntax(blocks, findings)
+        self.assertEqual([call.kwargs["input"] for call in invoke.call_args_list], [
+            large.encode(), large.encode(), b'["void 0", "const ="]', b"void 0", b"const =", large.encode(), b"=",
+        ])
+        self.assertEqual(findings, [
+            "SIN ACCESO: Node.js en L3 (BrokenPipeError)",
+            "COD-03: error de sintaxis JS (script, bloque en L4)",
+            "COD-03: error de sintaxis JS (script, bloque en L6)",
+        ])
+
+    def test_check_js_generators(self):
+        for codes in ([], ["void 0"], ["throw 1", "const ="]):
+            findings = []
+            vl.check_js_syntax(((False, i, code) for i, code in enumerate(codes, 1)), findings)
+            self.assertEqual(findings, [] if len(codes) < 2 else [
+                "COD-03: error de sintaxis JS (script, bloque en L2)"
+            ])
+
+    def test_check_js_strict_utf8(self):
+        for char in ("\ud800", "\udfff", "\ud800\udfff"):
+            findings = []
+            with self.subTest(char=char), self.assertRaises(UnicodeEncodeError):
+                vl.check_js_syntax([(False, 1, "const ="), (False, 2, f"'{char}'")], findings)
+            self.assertEqual(findings, ["COD-03: error de sintaxis JS (script, bloque en L1)"])
+
+    def test_check_js_incomplete_batch(self):
+        blocks = [(False, 3, "void 0"), (False, 8, "throw 1")]
+        with patch.object(vl.shutil, "which", return_value=None):
+            findings = []
+            vl.check_js_syntax(blocks, findings)
+            self.assertEqual(findings, ["SIN ACCESO: --check-js requiere 'node' disponible en PATH"])
+        for failure, reason in [
+            (OSError(), "(OSError)"),
+            (subprocess.TimeoutExpired("node", 15), "(TimeoutExpired)"),
+            (subprocess.CompletedProcess([], -9, b"00", b"SyntaxError"), "código -9"),
+            (subprocess.CompletedProcess([], 0, b"0", b""), "respuesta"),
+            (subprocess.CompletedProcess([], 0, b"00x", b""), "respuesta"),
+            (subprocess.CompletedProcess([], 0, b"02", b""), "respuesta"),
+        ]:
+            with self.subTest(reason=reason), patch.object(subprocess, "run", side_effect=[failure] * 3):
+                findings = []
+                vl.check_js_syntax(blocks, findings)
+                self.assertEqual(len(findings), 2)
+                for msg, line in zip(findings, (3, 8)):
+                    self.assertTrue(msg.startswith("SIN ACCESO:"))
+                    self.assertIn(f"L{line}", msg)
+                    self.assertIn(reason, msg)
+
+    def test_check_js_internal_error_isolated(self):
+        blocks = [(False, 1, "void 0"), (False, 2, "void 1"), (False, 3, "const =")]
+        for rc in (0, 1):
+            responses = [subprocess.CompletedProcess([], 0, b"0E1", b""),
+                         subprocess.CompletedProcess([], rc, b"", b"RangeError")]
+            with self.subTest(rc=rc), patch.object(subprocess, "run", side_effect=responses) as invoke:
+                findings = []
+                vl.check_js_syntax(blocks, findings)
+                self.assertEqual(invoke.call_args.kwargs["input"], b"void 1")
+                self.assertEqual(len(findings), 2)
+                self.assertTrue(findings[0].startswith("SIN ACCESO:"))
+                self.assertIn("L2", findings[0])
+                self.assertEqual(findings[1], "COD-03: error de sintaxis JS (script, bloque en L3)")
+
+    def test_check_js_batch_limits(self):
+        small = (False, 1, "void 0")
+        large = (False, 2, "/*" + "x" * 262144 + "*/")
+        with patch.object(subprocess, "run", wraps=subprocess.run) as invoke:
+            findings = []
+            vl.check_js_syntax([small] * 65 + [large, small, small], findings)
+            self.assertEqual(findings, [])
+            self.assertEqual(invoke.call_count, 4)
+            self.assertEqual(invoke.call_args_list[2].kwargs["input"], large[2].encode())
+
     def test_check_js_valido_e_invalido(self):
         with tempfile.TemporaryDirectory() as tmp:
             ok_path = Path(tmp) / "ok.html"
