@@ -4,13 +4,92 @@ from pathlib import Path
 from contextlib import redirect_stdout
 from io import StringIO
 import shutil
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools import check_design_tokens as design
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReferenceTests(unittest.TestCase):
+    def test_validation_reuses_completed_references_per_pass(self):
+        document = '---\nbase:\n  value: 1\npair:\n  a: "{base}"\n  b: "{base}"\n---\n'
+        tree = design.parse_frontmatter(document)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / design.DESIGN).write_text(document, encoding="utf-8")
+            (root / "README.md").write_text("", encoding="utf-8")
+            with patch.object(design, "lookup", wraps=design.lookup) as lookup:
+                errors, _ = design.check(root)
+                self.assertIn("Source inventory mismatch", errors[0])
+                self.assertEqual(lookup.call_count, 1)
+                # The second pass reaches the missing spacing token after resolution.
+                with self.assertRaisesRegex(ValueError, "Missing token: spacing.gap"):
+                    design.check_tokens(document, tree, "")
+                self.assertEqual([c.args[1] for c in lookup.call_args_list].count("base"), 2)
+
+    def test_expanded_mappings_are_independent(self):
+        tree = {"base": {"nested": {"value": 1}}, "a": "{base}", "b": "{base}"}
+        result = design.resolve(tree, tree)
+        result["a"]["nested"]["value"] = 2
+        self.assertEqual(result["b"]["nested"]["value"], 1)
+        self.assertEqual(result["base"]["nested"]["value"], 1)
+        self.assertEqual(tree["base"]["nested"]["value"], 1)
+        tree["base"]["nested"]["value"] = 3
+        self.assertEqual(design.resolve(tree, "{a}")["nested"]["value"], 3)
+        with self.assertRaisesRegex(ValueError, "^Circular token reference: base$"):
+            design.resolve(tree, "{a}", ("base",))
+
+    def test_public_chain_keeps_one_frame_per_reference(self):
+        # Compare from the same caller, without assuming its current stack depth.
+        limit = sys.getrecursionlimit()
+        tree = {"x0": 1}
+        tree.update({f"x{i}": f"{{x{i - 1}}}" for i in range(1, limit + 1)})
+
+        def descend(n):
+            if n:
+                return descend(n - 1)
+            return design.lookup(tree, "x0")
+
+        low, high = 0, limit
+        while high - low > 1:
+            mid = (low + high) // 2
+            try:
+                descend(mid)
+            except RecursionError:
+                high = mid
+            else:
+                low = mid
+        self.assertEqual(design.resolve(tree, f"{{x{low}}}"), 1)
+
+    def test_validation_does_not_skip_deep_paths(self):
+        # A previously completed short path must not shorten a later chain.
+        limit = sys.getrecursionlimit()
+        chain = {"x0": 1}
+        chain.update({f"x{i}": f"{{x{i - 1}}}" for i in range(1, limit + 1)})
+        short, long = f"{{x{limit // 2}}}", f"{{x{limit}}}"
+        for a, b in ((short, long), (long, short)):
+            ordered = {"first": a, "second": b, **chain}
+            with self.assertRaises(RecursionError):
+                design.check_tokens("", ordered, "")
+
+    def test_reference_errors_in_both_orders(self):
+        pair = {"first": "{base}", "second": "{base}"}
+        tree = {"base": {"x": 1}, "pair": pair, "c": "{d}", "d": "{c}", "e": "{absent}"}
+        for ordered, expected in (
+            (tree, "Circular token reference: d"),
+            (dict(reversed(tree.items())), "Missing token: absent"),
+        ):
+            with self.assertRaises(ValueError) as error:
+                design.check_tokens("", ordered, "")
+            self.assertEqual(str(error.exception), expected)
+        tree["base"]["x"] = "{changed}"
+        with self.assertRaisesRegex(ValueError, "^Missing token: changed$"):
+            design.check_tokens("", tree, "")
 
 
 class DesignTests(unittest.TestCase):
