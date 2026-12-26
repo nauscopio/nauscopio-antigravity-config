@@ -596,6 +596,90 @@ def check_blogger_js(code, line, findings, notes, *, is_module=False):
     check_blogger_blocks([(is_module, line, code)], findings, notes)
 
 
+# Un Script independiente por bloque, sin envoltorio CommonJS ni ejecución.
+_CHECK_CLASSICS = """
+const fs = require('fs'), vm = require('vm');
+let result = '';
+for (const source of JSON.parse(fs.readFileSync(0, 'utf8'))) {
+    try {
+        new vm.Script(source);
+        result += '0';
+    } catch (error) {
+        result += error instanceof SyntaxError ? '1' : 'E';
+    }
+}
+process.stdout.write(result);
+"""
+
+
+def _js_batches(blocks):
+    """En Windows la escritura a stdin es síncrona y puede retrasar el timeout."""
+    windows = sys.platform == "win32"
+    limit = 2048 if windows else 262144
+    batch = []
+    size = 0
+    for is_module, line, code in blocks:
+        block = (is_module, line, code)
+        # Los sustitutos aislados se rechazan al codificar el bloque individual.
+        weight = len(code)
+        single = is_module or weight > limit or not code.strip() or re.search(r"[\ud800-\udfff]", code)
+        if windows and not single:
+            # Dos bytes por elemento: [] para el primero y ", " para cada siguiente.
+            weight = len(json.dumps(code, ensure_ascii=False).encode("utf-8")) + 2
+            single = weight > limit
+        if batch and (single or len(batch) == 64 or size + weight > limit):
+            yield batch
+            batch = []
+            size = 0
+        if single:
+            yield [block]
+        else:
+            batch.append(block)
+            size += weight
+    if batch:
+        yield batch
+
+
+def _check_classics(node, batch, findings):
+    from time import monotonic
+
+    payload = json.dumps([code for _, _, code in batch], ensure_ascii=False).encode("utf-8")
+    first = batch[0][1]
+    failure = None
+    try:
+        proc = subprocess.run([node, "-e", _CHECK_CLASSICS], input=payload,
+                              capture_output=True, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        failure = f"SIN ACCESO: Node.js en L{first} ({type(err).__name__})"
+    else:
+        if proc.returncode != 0:
+            failure = f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{first}"
+        elif len(proc.stdout) != len(batch) or proc.stdout.strip(b"01E"):
+            failure = f"SIN ACCESO: respuesta inválida de Node.js en L{first}"
+
+    # Una respuesta incompleta no acredita ningún bloque. Conservar el fallo
+    # aunque el reintento funcione y compartir 15 s entre todas las recuperaciones.
+    if failure:
+        findings.append(failure)
+    statuses = b"E" * len(batch) if failure else proc.stdout
+    deadline = monotonic() + 15
+    for index, (block, status) in enumerate(zip(batch, statuses)):
+        _, line, _ = block
+        if status == ord("E"):
+            errors = []
+            remaining = deadline - monotonic()
+            if remaining > 0:
+                _check_single_js(node, block, errors, timeout=remaining)
+            else:
+                errors.append(f"SIN ACCESO: Node.js en L{line} (TimeoutExpired)")
+            if not errors and not failure:
+                findings.append(f"SIN ACCESO: fallo de compilación de Node.js en L{line}")
+            elif index or errors != [failure]:
+                findings.extend(errors)
+        elif status == ord("1"):
+            findings.append(f"COD-03: error de sintaxis JS (script, bloque en L{line})")
+
+
 def check_js_syntax(blocks, findings):
     """Comprueba sintaxis JS vía stdin sin ejecutar el código del candidato."""
     if not blocks:
@@ -604,32 +688,46 @@ def check_js_syntax(blocks, findings):
     if not node:
         findings.append("SIN ACCESO: --check-js requiere 'node' disponible en PATH")
         return
-    for is_module, line, code in blocks:
-        if not code.strip():
-            findings.append(f"COD-03: bloque JS vacío (L{line})")
-            continue
-        mode = "module" if is_module else "script"
-        cmd = (
-            [node, "--check", "--input-type=module", "-"]
-            if is_module
-            else [node, "-e", 'const fs=require("fs"),vm=require("vm");new vm.Script(fs.readFileSync(0,"utf8"));']
+    if not isinstance(blocks, (list, tuple)) or len(blocks) == 1:
+        for block in blocks:
+            _check_single_js(node, block, findings)
+        return
+    for batch in _js_batches(blocks):
+        if len(batch) > 1:
+            _check_classics(node, batch, findings)
+        else:
+            _check_single_js(node, batch[0], findings)
+
+
+def _check_single_js(node, block, findings, *, timeout=None):
+    is_module, line, code = block
+    if not code.strip():
+        findings.append(f"COD-03: bloque JS vacío (L{line})")
+        return
+    mode = "module" if is_module else "script"
+    cmd = (
+        [node, "--check", "--input-type=module", "-"]
+        if is_module
+        else [node, "-e", 'const fs=require("fs"),vm=require("vm");new vm.Script(fs.readFileSync(0,"utf8"));']
+    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=code.encode("utf-8"),
+            capture_output=True,
+            timeout=15 if timeout is None else timeout,
         )
-        try:
-            proc = subprocess.run(
-                cmd,
-                input=code.encode("utf-8"),
-                capture_output=True,
-                timeout=15,
-            )
-        except (OSError, subprocess.TimeoutExpired) as err:
-            findings.append(f"SIN ACCESO: Node.js en L{line} ({type(err).__name__})")
-            continue
-        if proc.returncode != 0:
-            stderr = proc.stderr.decode("utf-8", errors="replace")
-            if "SyntaxError" in stderr:
-                findings.append(f"COD-03: error de sintaxis JS ({mode}, bloque en L{line})")
-            else:
-                findings.append(f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{line}")
+    except (OSError, subprocess.TimeoutExpired) as err:
+        findings.append(f"SIN ACCESO: Node.js en L{line} ({type(err).__name__})")
+        return
+    if proc.returncode != 0:
+        stderr = proc.stderr.decode("utf-8", errors="replace")
+        if "SyntaxError" in stderr and (timeout is None or proc.returncode == 1):
+            findings.append(f"COD-03: error de sintaxis JS ({mode}, bloque en L{line})")
+        else:
+            findings.append(f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{line}")
+    elif timeout is not None and proc.stdout:
+        findings.append(f"SIN ACCESO: respuesta inválida de Node.js en L{line}")
 
 
 # Integridad documental opcional. Se trabaja sobre el texto ya leído por inspect_html.
