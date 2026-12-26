@@ -328,6 +328,23 @@ class DocumentPairTests(unittest.TestCase):
 
 
 class ValidateLocalTests(unittest.TestCase):
+    def test_long_coordinates_skip_path_scans_but_check_decoded_text(self):
+        engine = getattr(vl, "master", vl)  # CoS carga el motor como módulo aparte.
+        points = "1,2 " * 2048
+        with patch.object(engine, "PRIVATE_PATH", wraps=engine.PRIVATE_PATH) as pattern, \
+                patch.object(engine, "NETWORK_LOCAL_PATH", wraps=engine.NETWORK_LOCAL_PATH) as network, \
+                patch.object(engine, "ABSOLUTE_WINDOWS_PATH", wraps=engine.ABSOLUTE_WINDOWS_PATH) as drive:
+            self.assertFalse(engine.private_path_present(points))
+            pattern.search.assert_not_called()
+            network.search.assert_not_called()
+            drive.finditer.assert_not_called()
+
+        for separator in ("/", "\\", "&#47;", "&#92;"):
+            with self.subTest(separator=separator):
+                self.assertTrue(engine.private_path_present(points + "Z:" + separator + "demo"))
+        root = "/" + "Uſers" + "/"
+        self.assertTrue(engine.private_path_present(points + "&#65;" + root + "demo/file"))
+
     def test_private_paths_scan_distinct_representations(self):
         for text, scans in (("<p>Texto</p>", 1), ("A & B", 1), ("A &amp; B", 2)):
             with self.subTest(text=text), patch.object(vl, "PRIVATE_PATH", wraps=vl.PRIVATE_PATH) as pattern:
