@@ -882,6 +882,7 @@ class ValidateLocalTests(unittest.TestCase):
 
 
 class JsDelivrTextTests(unittest.TestCase):
+    engine = getattr(vl, "master", vl)
     host = "cdn.jsdelivr.net/gh/nauscopio/nauscopio-assets@"
 
     def test_skip_impossible_scan_but_check_other_refs(self):
@@ -889,8 +890,8 @@ class JsDelivrTextTests(unittest.TestCase):
         css = f".i{{background:url(https://{pinned}/fig.svg)}}" * 20
         bad = self.host + "v1"
         findings = []
-        with patch.object(vl, "JSDELIVR_UNPINNED", wraps=vl.JSDELIVR_UNPINNED) as pattern:
-            vl.check_jsdelivr(css + f" {bad}/x {bad}/x", findings)
+        with patch.object(self.engine, "JSDELIVR_UNPINNED", wraps=self.engine.JSDELIVR_UNPINNED) as pattern:
+            self.engine.check_jsdelivr(css + f" {bad}/x {bad}/x", findings)
             pattern.finditer.assert_not_called()
         self.assertEqual(findings, [
             f"GOV-04: URL jsDelivr de nauscopio-assets sin SHA de 40 caracteres ({bad})"
@@ -903,7 +904,7 @@ class JsDelivrTextTests(unittest.TestCase):
                 url = prefix + ref + "/"
                 first = prefix + "a" * 128000 + ")" + url
                 findings = []
-                vl.check_jsdelivr(f'{first}x "{url}x" {url}x', findings)
+                self.engine.check_jsdelivr(f'{first}x "{url}x" {url}x', findings)
                 self.assertEqual(findings, [
                     f"GOV-04: URL jsDelivr sin SHA completo ({value})"
                     for value in (first, url, url)
