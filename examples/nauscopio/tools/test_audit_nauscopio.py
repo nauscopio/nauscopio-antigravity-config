@@ -63,6 +63,68 @@ def make_valid_page(
 </html>"""
 
 
+class PageParserMarkerTests(unittest.TestCase):
+    def test_text_does_not_scan_open_tags(self):
+        class Stack(list):
+            def __iter__(self):
+                raise AssertionError("Unexpected ancestor scan")
+
+        parser = aud.PageParser()
+        parser.feed("<ul>" + "<li>x" * 100)
+        parser._marker_exclusions = Stack(parser._marker_exclusions)
+        parser.feed("TODO<pre>[[</pre>pendiente de redactar")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["TODO", "pendiente de redactar"])
+
+    def test_nested_exclusions_and_empty_elements(self):
+        parser = aud.PageParser()
+        parser.feed("<pre><code>TODO<br/>[[</code><pre></pre>TODO</pre>")
+        parser.feed("<style>TODO</style><script>[[</script>")
+        parser.feed("<code/><pre/><script/><style/><img src='x'>TODO")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["TODO"])
+
+    def test_mismatched_closes_use_the_popped_tag(self):
+        parser = aud.PageParser()
+        parser.feed("</pre><pre><b></pre>TODO</span>[[")
+        parser.feed("<div><code></div>TODO</code>pendiente de redactar")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["[[", "TODO", "pendiente de redactar"])
+
+    def test_marker_exclusions_match_open_ancestors(self):
+        parser = aud.PageParser()
+        # Expected open tags follow the original one-pop rule, even for mismatched closes.
+        steps = (
+            ("</pre>", ""), ("<pre>", "pre"), ("<co", "pre"), ("de>", "pre code"),
+            ("<br>", "pre code"), ("<img/>", "pre code"), ("<b>", "pre code b"),
+            ("</code>", "pre code"), (None, "pre code"), ("</div>", "pre"),
+            ("<style>", "pre style"), ("</style>", "pre"), ("</pre>", ""),
+            ("<script>", "script"), ("</script>", ""), ("<div>", "div"),
+            ("<pre/>", "div"), ("<code>", "div code"), ("</div>", "div"),
+        )
+        for chunk, opened in steps:
+            with self.subTest(chunk=chunk, opened=opened):
+                if chunk is None:
+                    parser.reset()
+                else:
+                    parser.feed(chunk)
+                tags = opened.split()
+                expected = [any(t in {"pre", "code", "script", "style"} for t in tags[:i])
+                            for i in range(len(tags) + 1)]
+                self.assertEqual(parser._marker_exclusions, expected)
+
+    def test_incremental_feed_and_reset_keep_open_tags(self):
+        parser = aud.PageParser()
+        parser.feed("<co")
+        parser.feed("de>TODO<br>")
+        # HTMLParser.reset discards pending input but keeps PageParser state.
+        parser.reset()
+        parser.feed("TODO</co")
+        parser.feed("de>[[")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["[["])
+
+
 class AuditNauscopioTests(unittest.TestCase):
 
     def test_catalogue_links_respect_origin(self):
