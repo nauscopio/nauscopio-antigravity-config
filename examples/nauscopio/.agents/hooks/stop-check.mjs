@@ -151,7 +151,7 @@ if (touchedTools || touchedDesign || touchedHook || touchedConfig) {
   if (touchedTools && suites.size === 0) failures.push("No applicable Python suites available.");
   if (suites.size > 0) {
     const py = spawnSync("python", ["-B", "-m", "unittest", ...suites], {
-      cwd: root, encoding: "utf8", timeout: 35000,
+      cwd: root, encoding: "utf8", timeout: 60000,
     });
     executed += 1;
     if (py.error || py.status !== 0) {

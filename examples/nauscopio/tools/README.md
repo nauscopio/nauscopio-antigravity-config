@@ -101,3 +101,5 @@ python -I -B tools/check_config_sync.py --index --public ../..
 - El modo `--candidate` se reserva para el taller de mantenimiento. El control de Git de esta distribución utiliza `AGENTS.md`.
 
 El selector Stop incluye pruebas de diseño, sincronización y regresiones según los archivos afectados. Las pruebas unitarias utilizan repositorios temporales. Su resultado no acredita que el cliente tenga activo el selector.
+
+Stop concede 60 000 ms al proceso de `unittest` para todas las baterías seleccionadas juntas. El descriptor `.agents/hooks.json` declara 60 s para el selector completo. Si el anfitrión aplica ese plazo, puede interrumpir las pruebas antes de que agoten su tiempo. Primero se ejecutan dos consultas Git (hasta 5 s cada una). Tras las pruebas pueden ejecutarse los controles de diseño y configuración y la comprobación de sintaxis de cada archivo JavaScript afectado (hasta 8 s por proceso). La invocación manual del selector con Node no aplica el plazo del descriptor.
