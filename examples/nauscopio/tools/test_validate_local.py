@@ -456,6 +456,9 @@ class ValidateLocalTests(unittest.TestCase):
         safe = r"<p>Ejemplo: C:\Users\&lt;usuario&gt;\proyecto o /home/usuario/repo</p>"
         self.assertEqual(self._write_and_validate("safe.html", safe), [])
 
+    # CoS carga estas pruebas con su adaptador como vl. Los detalles internos son del motor.
+    _js_engine = getattr(vl, "master", vl)
+
     def test_check_js_independent_scripts(self):
         codes = [
             "const x = 1;", "const x = 2;", "throw Error('centinela');",
@@ -466,7 +469,7 @@ class ValidateLocalTests(unittest.TestCase):
         blocks = [(False, i, code) for i, code in enumerate(codes, 1)]
         findings = []
         with patch.object(subprocess, "run", wraps=subprocess.run) as invoke:
-            vl.check_js_syntax(blocks, findings)
+            self._js_engine.check_js_syntax(blocks, findings)
         self.assertEqual(invoke.call_count, 1)
         self.assertEqual(invoke.call_args.kwargs["timeout"], 15)
         self.assertEqual(findings, [
@@ -527,7 +530,7 @@ class ValidateLocalTests(unittest.TestCase):
         responses = [BrokenPipeError(), syntax, OSError(), syntax]
         findings = []
         with patch.object(subprocess, "run", side_effect=responses):
-            vl.check_js_syntax(blocks, findings)
+            self._js_engine.check_js_syntax(blocks, findings)
         self.assertEqual(findings, [
             "SIN ACCESO: Node.js en L1 (BrokenPipeError)",
             "COD-03: error de sintaxis JS (script, bloque en L1)",
@@ -540,7 +543,7 @@ class ValidateLocalTests(unittest.TestCase):
         findings = []
         with patch("time.monotonic", side_effect=[0, 1] + [16] * 63), \
                 patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("node", 15)) as invoke:
-            vl.check_js_syntax(blocks, findings)
+            self._js_engine.check_js_syntax(blocks, findings)
         self.assertEqual([call.kwargs["timeout"] for call in invoke.call_args_list], [15, 14])
         self.assertEqual(findings, [
             f"SIN ACCESO: Node.js en L{line} (TimeoutExpired)" for line in range(1, 65)
@@ -551,7 +554,7 @@ class ValidateLocalTests(unittest.TestCase):
             with self.subTest(outer=outer):
                 findings = []
                 blocks = outer([iter((False, 1, "=")), iter((False, 2, "0"))])
-                vl.check_js_syntax(blocks, findings)
+                self._js_engine.check_js_syntax(blocks, findings)
                 self.assertEqual(findings, ["COD-03: error de sintaxis JS (script, bloque en L1)"])
 
     def test_check_js_windows_payload_bytes(self):
@@ -563,12 +566,12 @@ class ValidateLocalTests(unittest.TestCase):
                 second = "/*" + "x" * (2048 - overhead + extra) + "*/"
                 blocks = [(False, 1, first), (False, 2, second)]
                 payload = json.dumps([first, second], ensure_ascii=False).encode("utf-8")
-                with self.subTest(marker=marker, extra=extra), patch.object(vl.sys, "platform", "win32"), \
-                        patch.object(vl.shutil, "which", return_value="node"), \
+                with self.subTest(marker=marker, extra=extra), patch.object(self._js_engine.sys, "platform", "win32"), \
+                        patch.object(self._js_engine.shutil, "which", return_value="node"), \
                         patch.object(subprocess, "run", return_value=subprocess.CompletedProcess(
                             [], 0, b"00" if not extra else b"", b"")) as invoke:
                     findings = []
-                    vl.check_js_syntax(blocks, findings)
+                    self._js_engine.check_js_syntax(blocks, findings)
                     self.assertEqual(findings, [])
                     self.assertEqual([call.kwargs["input"] for call in invoke.call_args_list],
                                      [payload] if not extra else [first.encode(), second.encode()])
@@ -581,10 +584,10 @@ class ValidateLocalTests(unittest.TestCase):
         bad = subprocess.CompletedProcess([], 1, b"", b"SyntaxError")
         responses = [ok, ok, BrokenPipeError(), ok, bad, ok, bad]
         findings = []
-        with patch.object(vl.sys, "platform", "win32"), patch.object(vl.shutil, "which", return_value="node"), \
+        with patch.object(self._js_engine.sys, "platform", "win32"), patch.object(self._js_engine.shutil, "which", return_value="node"), \
                 patch.object(subprocess, "run", side_effect=responses) as invoke, \
                 self.assertRaises(UnicodeEncodeError):
-            vl.check_js_syntax(blocks, findings)
+            self._js_engine.check_js_syntax(blocks, findings)
         self.assertEqual([call.kwargs["input"] for call in invoke.call_args_list], [
             large.encode(), large.encode(), b'["void 0", "const ="]', b"void 0", b"const =", large.encode(), b"=",
         ])
@@ -597,7 +600,7 @@ class ValidateLocalTests(unittest.TestCase):
     def test_check_js_generators(self):
         for codes in ([], ["void 0"], ["throw 1", "const ="]):
             findings = []
-            vl.check_js_syntax(((False, i, code) for i, code in enumerate(codes, 1)), findings)
+            self._js_engine.check_js_syntax(((False, i, code) for i, code in enumerate(codes, 1)), findings)
             self.assertEqual(findings, [] if len(codes) < 2 else [
                 "COD-03: error de sintaxis JS (script, bloque en L2)"
             ])
@@ -606,14 +609,14 @@ class ValidateLocalTests(unittest.TestCase):
         for char in ("\ud800", "\udfff", "\ud800\udfff"):
             findings = []
             with self.subTest(char=char), self.assertRaises(UnicodeEncodeError):
-                vl.check_js_syntax([(False, 1, "const ="), (False, 2, f"'{char}'")], findings)
+                self._js_engine.check_js_syntax([(False, 1, "const ="), (False, 2, f"'{char}'")], findings)
             self.assertEqual(findings, ["COD-03: error de sintaxis JS (script, bloque en L1)"])
 
     def test_check_js_incomplete_batch(self):
         blocks = [(False, 3, "void 0"), (False, 8, "throw 1")]
-        with patch.object(vl.shutil, "which", return_value=None):
+        with patch.object(self._js_engine.shutil, "which", return_value=None):
             findings = []
-            vl.check_js_syntax(blocks, findings)
+            self._js_engine.check_js_syntax(blocks, findings)
             self.assertEqual(findings, ["SIN ACCESO: --check-js requiere 'node' disponible en PATH"])
         for failure, reason in [
             (OSError(), "(OSError)"),
@@ -625,7 +628,7 @@ class ValidateLocalTests(unittest.TestCase):
         ]:
             with self.subTest(reason=reason), patch.object(subprocess, "run", side_effect=[failure] * 3):
                 findings = []
-                vl.check_js_syntax(blocks, findings)
+                self._js_engine.check_js_syntax(blocks, findings)
                 self.assertEqual(len(findings), 2)
                 for msg, line in zip(findings, (3, 8)):
                     self.assertTrue(msg.startswith("SIN ACCESO:"))
@@ -639,7 +642,7 @@ class ValidateLocalTests(unittest.TestCase):
                          subprocess.CompletedProcess([], rc, b"", b"RangeError")]
             with self.subTest(rc=rc), patch.object(subprocess, "run", side_effect=responses) as invoke:
                 findings = []
-                vl.check_js_syntax(blocks, findings)
+                self._js_engine.check_js_syntax(blocks, findings)
                 self.assertEqual(invoke.call_args.kwargs["input"], b"void 1")
                 self.assertEqual(len(findings), 2)
                 self.assertTrue(findings[0].startswith("SIN ACCESO:"))
@@ -651,7 +654,7 @@ class ValidateLocalTests(unittest.TestCase):
         large = (False, 2, "/*" + "x" * 262144 + "*/")
         with patch.object(subprocess, "run", wraps=subprocess.run) as invoke:
             findings = []
-            vl.check_js_syntax([small] * 65 + [large, small, small], findings)
+            self._js_engine.check_js_syntax([small] * 65 + [large, small, small], findings)
             self.assertEqual(findings, [])
             self.assertEqual(invoke.call_count, 4)
             self.assertEqual(invoke.call_args_list[2].kwargs["input"], large[2].encode())
