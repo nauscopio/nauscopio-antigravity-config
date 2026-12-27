@@ -182,5 +182,31 @@ class DesignTests(unittest.TestCase):
         self.assert_discrepancy("components.header-light.backgroundColor")
 
 
+class NormalizedTests(unittest.TestCase):
+    def test_literal_suffix_before_case_and_whitespace_normalization(self):
+        for value, expected in (
+            ("", ""), ("!", "!"), (42, "42"), ("!important\r\n", ""),
+            ("\u2003A\tB , var(--Mixed)\xa0!important\n", "a b,var(--Mixed)"),
+            ("A!important!important", "a!important"),
+            ("A !important !important", "a !important"),
+            ("A!important B", "a!important b"),
+            ("A !IMPORTANT", "a !important"), ("A ! important", "a ! important"),
+            ("A!!important", "a!"), (r"A\!important", "a\\"),
+            ("A!important/**/", "a!important/**/"),
+            ("A!important\u200b", "a!important\u200b"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(design.normalized(value), expected)
+
+    def test_no_repeated_suffix_search_on_internal_spaces(self):
+        from unittest.mock import patch
+
+        # Guard against the quadratic search without relying on elapsed time.
+        value = "Arial," + " " * 16384 + "sans-serif"
+        with patch.object(design.re, "sub", wraps=design.re.sub) as sub:
+            self.assertEqual(design.normalized(value), "arial,sans-serif")
+        self.assertNotIn(r"\s*!important\s*$", [call.args[0] for call in sub.call_args_list])
+
+
 if __name__ == "__main__":
     unittest.main()

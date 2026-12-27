@@ -106,7 +106,7 @@ def normalized(value):
     # The fingerprints separately catch byte-level changes. Ignore whitespace
     # around comma-separated values, keep significant word boundaries, and
     # preserve case inside CSS custom property names (--foo).
-    value = re.sub(r"\s*!important\s*$", "", str(value)).strip()
+    value = str(value).strip().removesuffix("!important").rstrip()
     compact = re.sub(r"\s*,\s*", ",", re.sub(r"\s+", " ", value))
     parts = re.split(r"(--[A-Za-z0-9_-]+)", compact)
     return "".join(part if part.startswith("--") else part.lower() for part in parts)
