@@ -1,3 +1,22 @@
+# Astra y Neon en Windows
+
+**28 de diciembre de 2026 · Ensayo local sin conexión.** Se probó cada cliente por separado en una sesión desechable de Windows Sandbox, con una cuenta estándar y una carpeta de trabajo vacía. Se desactivaron la red y la redirección del portapapeles. La carpeta compartida con el cliente se montó en solo lectura. La [guía de revisión](orca/astra-neon.md) recoge los requisitos y los casos ficticios para una prueba posterior.
+
+| Fase | Estado | Evidencia y alcance del ensayo |
+| --- | --- | --- |
+| Red de los invitados | VERIFICADO | Solo se observó la interfaz de bucle local. No se probó una lista de destinos permitidos en red. |
+| Astra · Codex CLI 0.180.0 | VERIFICADO | Tras el ajuste temporal descrito abajo, `config/read` mostró `gpt-6.3-astra`, `read-only`, `never` y la desactivación de aplicaciones, consola, memorias y los tres servidores MCP del ensayo. |
+| Astra · aislamiento de comandos (MXC) | VERIFICADO | Un comando de prueba devolvió el texto esperado. La misma cuenta pudo crear una carpeta de prueba en el invitado fuera de MXC. Con MXC en solo lectura se denegó esa operación. |
+| Neon · Antigravity CLI 1.6.4 | VERIFICADO | El cliente aceptó el perfil B como argumento JSON y rechazó una copia truncada. El resultado acredita la lectura del argumento. |
+| Neon · inicio autenticado | SIN ACCESO | No había sesión autenticada. Faltó comprobar el modelo y `request-review` en `init`, así como los permisos efectivos. |
+| Tilo y Lirio | NO EJECUTADO | No hubo consultas a los modelos. Las respuestas de referencia son criterios de aceptación. |
+
+**Incidencia de Codex 0.180.0.** Con el perfil vacío, declarar solo `mcp_servers.node_repl.enabled=false` produjo un error de transporte. En ese ensayo se mantuvo el servidor deshabilitado y se indicó temporalmente en `mcp_servers.node_repl.command` una ruta de prueba cuya inexistencia se había comprobado. Se repitió `config/read`. La [validación del transporte en esa versión](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/config/src/mcp_types.rs#L490-L546) explica por qué hace falta una definición válida. Si falla la comprobación, detén la revisión.
+
+**Límites.** El ensayo no demuestra que Home carezca de acceso administrativo a los invitados ni que los modelos estén disponibles. Este resumen omite ejecutables, archivos de arranque, rutas locales, datos de cuenta y registros originales. No se repitió el ensayo al preparar esta edición pública.
+
+Las referencias de [Microsoft sobre Windows Sandbox](https://learn.microsoft.com/es-es/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file), [OpenAI sobre el aislamiento de comandos en Windows](https://developers.openai.com/codex/windows/) y [Google sobre la ejecución no interactiva](https://antigravity.google/docs/cli/headless/) describen las funciones de cada producto. Los resultados de la tabla corresponden al ensayo local.
+
 # Orca con Codex · Consulta editorial · 25 de diciembre de 2026
 
 **VERIFICADO en el espacio de mantenimiento de Nauscopio.** Se repitieron dos encargos en chats nuevos, sin pedir la lectura de la guía ni mencionar su versión. Se usaron las rutas con `taller/` del [fragmento de AGENTS.md](orca/AGENTS.md).
