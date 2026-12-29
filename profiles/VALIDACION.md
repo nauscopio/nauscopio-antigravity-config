@@ -11,7 +11,7 @@
 | Neon · inicio autenticado | SIN ACCESO | No había sesión autenticada. Faltó comprobar el modelo y `request-review` en `init`, así como los permisos efectivos. |
 | Tilo y Lirio | NO EJECUTADO | No hubo consultas a los modelos. Las respuestas de referencia son criterios de aceptación. |
 
-**Incidencia de Codex 0.180.0.** Con el perfil vacío, declarar solo `mcp_servers.node_repl.enabled=false` produjo un error de transporte. En ese ensayo se mantuvo el servidor deshabilitado y se indicó temporalmente en `mcp_servers.node_repl.command` una ruta de prueba cuya inexistencia se había comprobado. Se repitió `config/read`. La [validación del transporte en esa versión](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/config/src/mcp_types.rs#L490-L546) explica por qué hace falta una definición válida. Si falla la comprobación, detén la revisión.
+**Incidencia de Codex 0.180.0.** Con el perfil vacío, declarar solo `mcp_servers.node_repl.enabled=false` produjo un error de transporte. En ese ensayo se mantuvo el servidor deshabilitado y se indicó temporalmente en `mcp_servers.node_repl.command` una ruta de prueba cuya inexistencia se había comprobado. Se repitió `config/read`. La [validación del transporte en esa versión](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/config/src/mcp_types.rs#L534-L591) explica por qué hace falta una definición válida. Si falla la comprobación, detén la revisión.
 
 **Límites.** El ensayo no demuestra que Home carezca de acceso administrativo a los invitados ni que los modelos estén disponibles. Este resumen omite ejecutables, archivos de arranque, rutas locales, datos de cuenta y registros originales. No se repitió el ensayo al preparar esta edición pública.
 

@@ -15,6 +15,8 @@ Atenea coordina la revisión. Astra comprueba datos técnicos y Neon revisa cóm
 
 Agrupa en una llamada las comprobaciones breves del mismo encargo cuando coincidan los permisos y la confidencialidad. Pide la evidencia y el resultado de cada bloque por separado. Haz otra revisión si se requiere un dictamen ciego, un conector distinto o un anexo confidencial, aunque los permisos locales coincidan.
 
+Para Astra, abre la sesión en una subcarpeta vacía de un repositorio Git de ensayo aislado y ya autorizado. Comprueba que el repositorio no contiene datos personales ni material del proyecto y que la sesión no hereda configuraciones ni instrucciones ajenas. Con estas opciones, [Codex CLI 0.180.0 termina con el código 1 fuera de Git](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/lib.rs#L1157-L1165) antes de evaluar la ficha. Si falta ese entorno, detén solo la revisión de Astra.
+
 Reserva un `CODEX_HOME` exclusivo para Astra, con escritura para el cliente y sin acceso desde Atenea. Aplica estas opciones solo durante la sesión de texto. No edites `config.toml`.
 
 | Momento | Parámetros de Codex en Windows (`codex.cmd`) |
@@ -32,6 +34,8 @@ plugins.codex-app-tools@openai-bundled.mcp_servers.codex_app.enabled=false
 ```
 
 Antes de enviar la ficha, consulta `config/read` con las mismas opciones y en el mismo directorio. Exige `false` en `features.apps`, `features.shell_tool`, `memories.use_memories` y en `enabled` de **cada** servidor. La salida de `--print-startup-config` no permite omitir esta lectura. Comprueba en la cabecera de la ejecución el modelo solicitado, `read-only` y `never`.
+
+En una sesión nueva, conserva `--no-subagents`. En esta versión, [`features.multi_agent_v2` tiene prioridad si está activa](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/launch_flags.rs#L13-L21). Antes de enviar texto, ejecuta `codex.cmd features list` desde la misma carpeta y con el mismo `CODEX_HOME` y los mismos ajustes que en `exec`. Comprueba que la fila `multi_agent_v2` indica `false`. Si está activa, falta la fila o tienes dudas sobre la desactivación de los subagentes, detén solo la revisión de Astra.
 
 ### Prueba de aceptación con Tilo
 
