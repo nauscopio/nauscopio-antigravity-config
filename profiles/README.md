@@ -30,4 +30,21 @@ Comprueba que se pueden leer la [guía](../examples/nauscopio/.agents/skills/nau
 
 Abre un chat nuevo y pide una corrección breve sin nombrar los archivos. Antes de dar por buena la activación, verifica en las herramientas que se leyeron ambos textos antes de responder. Para revertir el cambio, retira solo el fragmento añadido.
 
+## Lecturas y contexto en Codex
+
+Para investigar una incidencia, localiza primero su código y lee el fragmento con sus dependencias. Si el proyecto exige revisar todo el documento, comprueba el principio, la continuidad de los tramos y el final. Recupera las partes que falten antes de emitir un dictamen. Puedes agrupar consultas independientes si distingues los resultados y los errores de cada una.
+
+En Antigravity, consulta las [preferencias generales](../global/GEMINI.md) y las [reglas de Base Workflow](../global/plugins/base-workflow/rules/AGENTS.md). En Codex, estos dos ajustes pueden probarse por separado. El primero limita la salida de una herramienta y el segundo pide respuestas breves sin perder las pruebas ni los riesgos.
+
+```toml
+tool_output_token_limit = 4000
+developer_instructions = "Sé breve por defecto. Conserva lo pedido, pruebas y riesgos. Agrupa consultas independientes, filtra salidas y reutiliza lecturas vigentes salvo obligación. Lee íntegro lo obligatorio y recupera por tramos lo truncado."
+```
+
+**Prueba opcional.** Usa una copia de prueba de `config.toml` y guarda la versión anterior. Coloca las dos claves en la raíz, antes de la primera sección entre corchetes. Si ya existen, compara sus valores y evita duplicarlas. Conserva las instrucciones propias del proyecto. Estos ajustes son independientes de los perfiles experimentales de Codex R1.3 y R1.4.
+
+Abre una conversación nueva y comprueba los valores efectivos. En Orca verifica también las instrucciones del agente y sus permisos. Un ajuste del cliente puede cambiar lo que recibe el modelo. Si no puedes comprobar la carga, déjala pendiente. Para volver al estado previo, restaura solo las claves modificadas y retira las que hayas añadido. Verifica el resultado en otra conversación.
+
+**Qué medir.** Cuenta la entrada, la salida y todas las consultas adicionales. Una lectura recortada puede obligar a pedir el mismo contenido de nuevo. Consulta la [prueba y sus límites](VALIDACION.md#consumo-de-contexto-en-codex).
+
 [Comprobaciones reproducibles y alcance](VALIDACION.md).

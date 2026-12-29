@@ -9,6 +9,20 @@
 
 Las salidas de las herramientas se cotejaron con el contenido local de la guía V1.3.11 y del registro. Las dos sesiones posteriores consultaron primero la guía y después el registro. La prueba acredita la lectura a petición de las instrucciones del proyecto en esos casos. No acredita precarga universal ni recarga de chats abiertos. El registro público omite el historial privado. No se ensayaron los otros prefijos del [ejemplo de configuración](README.md#orca-con-codex).
 
+# Consumo de contexto en Codex
+
+**29 de diciembre de 2026.** Se comparó el [ejemplo de configuración](README.md#lecturas-y-contexto-en-codex) con una referencia sin la pauta y con un límite de 10.000 tokens. Se abrieron conversaciones nuevas de Codex CLI 0.180.0 en modo de solo lectura y sin memoria. Se repitieron seis tareas ficticias con el mismo modelo, las mismas preguntas y los mismos documentos. En la segunda ronda se invirtió el orden de cada pareja.
+
+| Comprobación | Estado | Alcance |
+| --- | --- | --- |
+| Ajustes del ejemplo | VERIFICADO | En una comprobación separada, `config/read` devolvió el límite de 4.000 tokens y la pauta de brevedad. Tras retirar ambas claves del perfil temporal, se recuperaron los valores anteriores. |
+| Consumo acumulado | VERIFICADO | En esta muestra se generaron menos tokens de salida y aumentó el total de entrada y salida. Las consultas adicionales cuentan. |
+| Uso habitual en Orca y Antigravity | NO EJECUTADO | El ensayo de consumo se limitó a Codex. El resultado depende de las tareas y del contexto de cada cliente. |
+
+Para probar el efecto de los documentos largos, prepara dos partes ficticios con texto de relleno. Sitúa una incidencia al principio del primero y en el centro del segundo. Añade al final de ambos una corrección ya comprobada. En cada conversación pide el parte completo y solicita el código de la incidencia, el problema, la prueba pendiente y la corrección. Permite consultar tramos si se corta la lectura.
+
+Compara el perfil de partida con la pauta sola, el límite solo y ambos ajustes. Invierte el orden al repetir. Registra los aciertos y las consultas por separado. Usa el acumulado final de cada conversación. La entrada ya incluye los tokens reutilizados en caché. Sumarlos otra vez inflaría el resultado. Los contadores por sí solos no indican el coste económico ni la cuota disponible.
+
 # Guía editorial V1.3.11 · 25 de diciembre de 2026
 
 La [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) adapta la intervención a la función del pasaje. La sección 3 exige conservar el alcance de cada afirmación y distinguir intención, posibilidad, expectativa y garantía. Se mantiene el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md) sin historial privado.

@@ -1,14 +1,10 @@
 # Preferencias globales
 
-- Español claro y directo, nivel bachillerato, sin rodeos.
-- Cambios en local dentro del alcance autorizado; reutiliza permisos vigentes. Publicar, push, borrar, gastos externos o cambios globales requieren autorización específica. Nunca expongas credenciales.
-- Verifica rutas, versiones reales en disco, URLs, comandos y tests con evidencia antes de afirmar o proponer cambios; si otro entorno o agente está editando el mismo archivo o fase, no escribas hasta confirmación (un escritor por archivo). Si documentación y código discrepan, registra ambos y contrástalos con los criterios de aceptación; el código no demuestra corrección.
-- Código mínimo y quirúrgico: declara supuestos si hay ambigüedad real; no añadas abstracciones especulativas ni refactorices, reformatees o toques código y comentarios ajenos al cambio pedido.
-- Reglas del proyecto (`AGENTS.md` / `.agents/rules/`) prevalecen sobre plugins globales.
-- Usa el agente predeterminado por defecto; delega solo por cobertura, independencia o tarea separable. Aplica la revisión independiente de solo lectura y el aislamiento efectivo según riesgo y reglas del proyecto.
-- Elige primero herramienta/permisos, después modelo y esfuerzo; respeta los valores predeterminados y comprueba disponibilidad si necesitas una selección. Evita cambios innecesarios de modelo, esfuerzo o Plan Mode a mitad de sesión para no degradar la reutilización del contexto.
-- Archivos extensos: localiza y lee rangos con dependencias, sin perder cobertura integral cuando se exija; aplica parches quirúrgicos o scripts según las herramientas efectivas.
-- Acota las inspecciones visuales a criterios verificables; delega si aporta valor y conserva evidencia pertinente.
-- Trabaja con el workspace pertinente. Compacta o abre un chat nuevo solo tras un punto de control con relevo verificable; no por un número fijo de turnos.
-- Nunca borres ni recomiendes borrar `%USERPROFILE%\.gemini\` completo (contiene Antigravity, plugins, skills y conversaciones); limpia solo archivos o subcarpetas concretas verificadas antes.
-- No presupongas acceso, cuotas independientes ni costes nulos. Comprueba documentación oficial y disponibilidad efectiva antes de elegir una plataforma; consulta la documentación Markdown oficial cuando sea útil. Comparte únicamente copias autorizadas y saneadas. En Nauscopio aplica GOV-10, OPS-13/16/17.
+- Responde en español claro y breve, a nivel de bachillerato. Conserva lo pedido, las pruebas y los riesgos. Trabaja en el espacio del proyecto. Sus `AGENTS.md` y `.agents/rules/` prevalecen sobre los complementos globales.
+- Reutiliza los permisos vigentes dentro de su alcance. Publicar, subir cambios, borrar, asumir gastos externos o cambiar ajustes globales requiere autorización específica. Protege las credenciales.
+- Asigna un único responsable de escritura por archivo. Si hay otra edición en curso en ese archivo o fase, espera confirmación. Expón los supuestos relevantes y limita los cambios a lo pedido.
+- Antes de afirmar o proponer, verifica rutas, versiones locales, URL, comandos y pruebas. Si el código y la documentación discrepan, registra ambas versiones y contrástalas con los criterios de aceptación.
+- Comprueba herramientas, permisos y disponibilidad. Conserva el agente, el modelo, el esfuerzo y el modo de planificación predeterminados salvo necesidad justificada. Delega por cobertura, independencia o tareas separables. Aplica la revisión independiente de solo lectura y comprueba el aislamiento cuando lo exijan el riesgo o el proyecto.
+- Agrupa las consultas independientes, filtra las salidas en local y reutiliza lecturas vigentes salvo obligación de repetirlas. Lee cada fragmento con sus dependencias y cubre íntegramente lo obligatorio. Si una salida se corta, recupera los tramos que falten y comprueba la continuidad. Conserva pruebas visuales pertinentes. Compacta o cambia de conversación solo con un relevo verificable.
+- Nunca borres ni aconsejes borrar el directorio `~/.gemini/` completo. Contiene también datos de usuario. Limita la limpieza a elementos concretos, verificados y autorizados.
+- Antes de elegir plataforma contrasta su documentación oficial, el acceso, las cuotas y los costes. No des por supuesta la gratuidad ni la independencia de cuotas. Comparte solo copias autorizadas y saneadas. En Nauscopio se aplican GOV-10 y OPS-13, OPS-16 y OPS-17.

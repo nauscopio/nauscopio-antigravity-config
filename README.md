@@ -2,6 +2,8 @@
 
 **V11.2.4 · Tercera revisión de la distribución (R3) · 24 de diciembre de 2026**
 
+**Actualización del 29 de diciembre de 2026.** Las guías de [Antigravity](global/GEMINI.md) y [Base Workflow](global/plugins/base-workflow/rules/AGENTS.md) explican cómo agrupar consultas y filtrar salidas. Para Codex tienes un [ejemplo opcional de control del contexto](profiles/README.md#lecturas-y-contexto-en-codex) y una [prueba con datos ficticios](profiles/VALIDACION.md#consumo-de-contexto-en-codex). Una respuesta más breve puede requerir más tokens en total.
+
 La [comparación de traducciones](examples/nauscopio/docs/paridad-documental.md) permite revisar cantidades o ampliar la comprobación a estructura, versiones y fórmulas. REG-38 evita falsos avisos cuando solo una edición incluye `<body>`. El modo básico se conserva. La auditoría opcional con navegador utiliza Microsoft Edge estable con el aislamiento de Chromium solicitado explícitamente. Consulta las [pruebas y sus límites](profiles/VALIDACION.md).
 
 El núcleo de Antigravity, Gemini web, ChatGPT y Chat On Steroids reúne GOV, COD y CNT V11.2.4, TRA V1.0.2 y OPS V1.8. Las [directivas R3](examples/nauscopio/NAUSCOPIO-Directivas-IA-V11.2.4-R3.md) y [R5](profiles/chatgpt/Directivas-portables-R5.md) contienen el mismo texto. Usa una sola copia. Elige el [perfil](profiles/README.md) de tu plataforma para ver cómo aplicarlo.
