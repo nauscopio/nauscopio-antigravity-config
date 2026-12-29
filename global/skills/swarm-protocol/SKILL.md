@@ -49,7 +49,7 @@ Reporta comandos, código de salida, salida relevante y criterios de aceptación
 - Tras **3 enfoques materialmente distintos fallidos** o un bloqueo externo sin resolver, detente y reporta hallazgos y próximos pasos.
 
 ## Fase 5: Gestión de contexto
-Mantén un único archivo `SWARM_STATE.md` no versionado fuera de los archivos rastreados del proyecto, escrito solo por el coordinador.
+Solo el coordinador mantiene `SWARM_STATE.md` como archivo único sin seguimiento en Git, si tiene permiso y autorización para escribir en ese destino. En caso contrario, entrega el mismo estado por el canal autorizado. Si no puedes conservarlo, aplaza la compactación voluntaria.
 
 Registra objetivos, mapa del repositorio, decisiones, propiedad de archivos, puntos de control, resultados de verificación y bloqueos. Comparte rutas, símbolos, diffs y evidencia en lugar de historiales completos. Recarga el estado tras `/compact` y retira (`kill`) a los *workers* terminados.
 

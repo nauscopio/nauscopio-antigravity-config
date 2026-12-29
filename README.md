@@ -139,7 +139,7 @@ nauscopio-antigravity-config/
 │           ├── check_config_sync.py  # Comprobador de portables, espejos e inventario público
 │           ├── check_design_tokens.py  # Verificador de tokens, huellas y espejos
 │           ├── check_ine_series.py  # Control de series del INE (REG-32 a REG-34)
-│           ├── mcp-assets-readonly.example.json  # Plantilla MCP filesystem 2.4.3, lectura confinada
+│           ├── mcp-assets-readonly.example.json  # Plantilla MCP filesystem 2.6.0, lectura confinada
 │           ├── README.md  # Guía de herramientas y límites de validación
 │           ├── reg36.mjs  # Análisis estático de cadenas JavaScript con Acorn
 │           ├── requirements.txt  # Playwright 1.66.1 y greenlet 3.5.6 para Edge estable

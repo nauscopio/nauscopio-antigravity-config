@@ -12,7 +12,7 @@ Follow these phases in order. Do not skip verification or start unapproved imple
 
 ## Phase 1: Plan (`SPEC.md`)
 1. Inspect relevant codebase areas in parallel and discover the project's test and lint commands.
-2. Write or update `SPEC.md` with:
+2. Write or update `SPEC.md` only when authorized and able to write that file. Otherwise deliver the plan through the authorized channel and stop at planning if that is the scope. Include the following in either case:
    - **Goal:** measurable outcome.
    - **Files touched:** grouped by logical area.
    - **Ranked risks:** highest impact first.

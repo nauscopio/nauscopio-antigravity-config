@@ -130,9 +130,6 @@ def check_integrity(root, entry, load=read_text, *, check_git=True):
 
 def check_index(root, entry):
     """Compare Git-normalized sources with the index, without writing objects."""
-    git = ["git", "--no-optional-locks", "-C", str(root)]
-    def output(*args):
-        return subprocess.check_output(git + list(args), timeout=15, stderr=subprocess.PIPE).decode()
     if entry.is_symlink():
         return ["La entrada del índice no puede ser un enlace simbólico"], []
     try:
@@ -141,10 +138,18 @@ def check_index(root, entry):
         return ["La entrada debe estar dentro de la raíz para --index"], []
     required = REQUIRED | set(RULES) | {entry_name, "tools/check_config_sync.py",
         "tools/test_check_config_sync.py", ".agents/hooks/stop-check.mjs", "tools/test_stop_check.py"}
+    patterns = (entry_name, R3, ".agents", "tools/*.py", "tools/*.js", "tools/*.mjs",
+                "tools/vendor/*/LICENSE", "tools/README.md", "tools/requirements.txt",
+                "docs/regresiones.md", "docs/generar_portable.py", "SHA256SUMS-ACTIVOS.txt")
+    return compare_index(root, required, patterns)
+
+
+def compare_index(root, required, patterns):
+    git = ["git", "--no-optional-locks", "-C", str(root)]
+    def output(*args):
+        return subprocess.check_output(git + list(args), timeout=15, stderr=subprocess.PIPE).decode()
     try:
-        data = output("ls-files", "--stage", "-z", "--", entry_name, R3, ".agents", "tools/*.py",
-                      "tools/*.js", "tools/*.mjs", "tools/vendor/*/LICENSE", "tools/README.md", "tools/requirements.txt",
-                      "docs/regresiones.md", "docs/generar_portable.py", "SHA256SUMS-ACTIVOS.txt")
+        data = output("ls-files", "--stage", "-z", "--", *patterns)
         blobs = {}
         for row in filter(None, data.split("\0")):
             meta, name = row.split("\t", 1)
@@ -262,7 +267,71 @@ def strip_fenced_code(text):
     return "".join(out)
 
 
-def check_public(repo, master=None):
+MCP_EXAMPLES = {"global/mcp_config.example.json", "examples/nauscopio/tools/mcp-assets-readonly.example.json"}
+
+
+def filesystem_options(args):
+    # Only the filesystem CLI, not a parser for the surrounding shell or npx.
+    remaining = iter(args)
+    for arg in remaining:
+        if arg == "--":
+            break
+        if arg in ("--read-only-dir", "--transport"):
+            next(remaining, None)
+        else:
+            yield arg
+
+
+def check_mcp_example(rel, text):
+    import json
+    def reject_constant(value):
+        raise ValueError(value)
+    try:
+        data = json.loads(text, parse_constant=reject_constant)
+    except (ValueError, RecursionError):
+        return ["JSON no válido: " + rel]
+    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    if not isinstance(servers, dict) or not servers:
+        return ["Plantilla sin servidores MCP: " + rel]
+    for server in servers.values():
+        if not isinstance(server, dict) or not any(nonempty(server.get(k)) for k in ("command", "url")):
+            return ["Servidor MCP sin comando ni URL: " + rel]
+        if rel.endswith("mcp-assets-readonly.example.json"):
+            args = server.get("args", [])
+            if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
+                return ["Argumentos MCP no válidos: " + rel]
+            for i, arg in enumerate(args):
+                if re.fullmatch(r"@modelcontextprotocol/server-filesystem(?:@.+)?", arg):
+                    if not {"--read-only", "--confine-roots"}.issubset(filesystem_options(args[i+1:])):
+                        return ["Falta lectura exclusiva o confinamiento en el ejemplo filesystem: " + rel]
+    return []
+
+
+def has_instructions(text, *, skill):
+    # AGENTS can open with a thematic break. Only skills use a metadata block.
+    body = text
+    if skill:
+        lines = text.split("\n")
+        if lines[0].strip() == "---":
+            for i in range(1, len(lines)):
+                if lines[i].strip() == "---":
+                    body = "\n".join(lines[i+1:]).strip()
+                    break
+    body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
+    return any(line.strip() and not THEMATIC_BREAK.fullmatch(line) and not re.match(r"^ {0,3}#{1,6}(?:\s|$)", line)
+               for line in body.splitlines())
+
+
+def public_config_index(repo, files):
+    selected = {name for name in files if "skills" in name.split("/")[:-1]
+                or name in MCP_EXAMPLES or Path(name).name in {"AGENTS.md", "AGENTS.override.md"}}
+    if not selected:
+        return [], []
+    # Filenames from Git are data, never wildcard patterns.
+    return compare_index(repo, selected, [":(literal)" + name for name in sorted(selected)])
+
+
+def check_public(repo, master=None, *, check_git_index=False):
     errors, incomplete = [], []
     example = repo / "examples/nauscopio"
     profile = repo / "profiles/chatgpt"
@@ -287,13 +356,19 @@ def check_public(repo, master=None):
             errors.append("Archivo inventariado ausente o no regular: " + rel)
             invalid.add(rel)
             continue
-        if not rel.endswith((".md", ".txt")):
+        if rel not in MCP_EXAMPLES and not rel.endswith((".md", ".txt")):
             continue
         try:
             text = read_text(path)
         except (OSError, UnicodeError):
             incomplete.append("Documento no disponible: " + rel)
             continue
+        if rel in MCP_EXAMPLES:
+            errors.extend(check_mcp_example(rel, text))
+            continue
+        if (path.name in {"SKILL.md", "AGENTS.md", "AGENTS.override.md"}
+                and not has_instructions(text, skill=path.name == "SKILL.md")):
+            errors.append("Documento sin instrucciones: " + rel)
         stripped = strip_fenced_code(text)
         for match in re.finditer(r"\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+[^)\n]*)?\)", stripped):
             raw_dest = (match[1] or match[2]).strip()
@@ -312,6 +387,10 @@ def check_public(repo, master=None):
                 prefix = "" if rel_target == "." else rel_target + "/"
                 if not any(f.startswith(prefix) for f in files):
                     errors.append("Enlace local a directorio vacío en inventario público: " + rel)
+    if check_git_index and not invalid:
+        e, i = public_config_index(repo, files)
+        errors.extend(e)
+        incomplete.extend(i)
     if not absent and not (required & invalid):
         try:
             load = cache(read_text)
@@ -472,7 +551,9 @@ def main(argv=None):
     parser.add_argument("--index", action="store_true", help="Añadir integridad y cotejo de contenido con el índice de Git")
     args = parser.parse_args(argv)
     print("Normativa: cinco módulos, R3 y registro de regresiones")
-    print("Adaptadores y skills:", "estructura local, sin activación" if args.candidate else "NO EJECUTADO")
+    if args.public:
+        print("Skills públicas: control parcial del cuerpo solicitado, sin activación")
+    print("Adaptadores y skills del taller:", "estructura local, sin activación" if args.candidate else "NO EJECUTADO")
     print("Distribución | espejo:", "solicitado" if args.mirror else "NO EJECUTADO",
           "| público:", "solicitado" if args.public else "NO EJECUTADO")
     errors, incomplete = [], []
@@ -517,7 +598,7 @@ def main(argv=None):
         e, i = check_mirror(args.master, args.mirror)
         errors.extend(e); incomplete.extend(i)
     if args.public:
-        e, i = check_public(args.public, args.master)
+        e, i = check_public(args.public, args.master, check_git_index=args.index)
         errors.extend(e); incomplete.extend(i)
     for item in errors:
         print("FALLIDO:", item)
