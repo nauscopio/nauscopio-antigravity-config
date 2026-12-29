@@ -88,8 +88,21 @@ def lookup(tree, path):
     return node
 
 
+class _ValidationTree(dict):
+    """Mark a private lookup root whose expanded mappings are only read."""
+
+
 def resolve(tree, value, trail=()):
     if isinstance(value, dict):
+        if type(tree) is _ValidationTree and len(value) > 1:
+            # Siblings share the same trail and stack depth. Never reuse a
+            # result from another mapping, even if the target path matches.
+            siblings = {}
+            return {
+                k: (siblings[v] if v in siblings else siblings.setdefault(v, resolve(tree, v, trail)))
+                if type(v) is str and v.startswith("{") else resolve(tree, v, trail)
+                for k, v in value.items()
+            }
         return {k: resolve(tree, v, trail) for k, v in value.items()}
     if not isinstance(value, str):
         return value
@@ -127,7 +140,8 @@ def css_rules(css):
 def check_tokens(document, tree, css):
     errors = []
     rules = list(css_rules(css))
-    resolved = resolve(tree, tree)
+    root = _ValidationTree(tree) if type(tree) is dict else tree
+    resolved = resolve(root, tree)
 
     def equal(label, documented, actual):
         if normalized(documented) != normalized(actual):
@@ -274,7 +288,7 @@ def check(master, mirror=None):
         return [f"{DESIGN}: invalid UTF-8: {exc}"], incomplete
     try:
         tree = parse_frontmatter(document)
-        resolve(tree, tree)
+        resolve(_ValidationTree(tree), tree)
     except ValueError as exc:
         return [f"{DESIGN}: {exc}"], incomplete
 
