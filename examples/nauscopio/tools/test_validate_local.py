@@ -192,6 +192,78 @@ class DocumentPairTests(unittest.TestCase):
         self.assertEqual(self.diff(es, en, strict_pair=True), '')
         self.assertIn('cifras', self.diff(es, en.replace('3.10.', '3.1.'), strict_pair=True))
 
+    def test_formula_block_spacing(self):
+        for body in ("<p>10 W</p>{}<p>20 W</p>", "<p>10 W</p>{}20 W", "10 W{}<p>20 W</p>"):
+            html = '<div class="formula">' + body + '</div>'
+            self.check_numeric_pair(html.format(""), html.format("\n  "), False)
+            self.check_numeric_pair(html.format(""), html.format("").replace("20", "30"), True)
+
+    def test_formula_nested_inline_unit(self):
+        html = '<div class="formula">10 <span class="formula">W</span></div>'
+        self.check_numeric_pair(html, html.replace("W", "V"), True)
+
+    def test_formula_inline_badge(self):
+        def wrap(text):
+            return f'<div class="formula">{text}</div>'
+
+        unit = '10 <span class="badge">W</span>'
+        term = '<span class="badge">5 W</span>'
+        self.check_numeric_pair(wrap(unit), wrap("10 W"), False)
+        self.check_numeric_pair(wrap(unit), wrap(unit.replace("W", "V")), True)
+        self.check_numeric_pair(wrap("10 W " + term), wrap(term + " 10 W"), True)
+        self.check_numeric_pair(wrap("10 W " + term), wrap("10 W " + term.replace("5", "9")), True)
+        self.check_numeric_pair(wrap("10 W" + term), wrap("10 W " + term), False)
+
+    def test_formula_inline_amounts(self):
+        engine = getattr(vl, "master", vl)
+        for parent, child in (("div", "span"), ("p", "em")):
+            def wrap(text):
+                return f'<{parent} class="formula">{text}</{parent}>'
+
+            def term(text):
+                return f'<{child} class="formula">{text}</{child}>'
+
+            for a, b in (("10 V", "−3 V"), ("2x", "10 W")):
+                for left, right in ((a, term(b)), (term(a), b), (term(a), term(b))):
+                    html = wrap(left + right)
+                    self.check_numeric_pair(html, wrap(left + " " + right), False)
+                    changed = b.replace("−", "+") if "−" in b else "20 W"
+                    self.check_numeric_pair(html, wrap(left + right.replace(b, changed)), True)
+                    self.check_numeric_pair(html, wrap(left + right.replace(b, b[:-1] + "A")), True)
+                    rows = engine._Document(html, "es", False).items["cifras/unidades"]
+                    expected = [("10", "V"), ("-3", "V")] if a == "10 V" else [("2", ""), ("10", "W")]
+                    self.assertEqual([q for ((_, (_, values)), _) in rows for q in values], expected)
+
+    def test_formula_inline_continuations(self):
+        for left, right in (("10", "m²"), ("10 m", "<sup>2</sup>"), ("1e", "-3 V"),
+                            ("−", "3 V"), ("10,", "5 W")):
+            html = '<div class="formula">' + left + '<span class="formula">{}</span></div>'
+            self.check_numeric_pair(html.format(right), html.replace(",", ".").format("<b>" + right + "</b>"), False)
+
+    def test_formula_block_order(self):
+        engine = getattr(vl, "master", vl)
+        html = '<div class="formula">5 W<p>10 <b>W</b></p><div class="formula">15 W</div>20 W</div>'
+        for strict in (False, True):
+            rows = engine._Document(html, "es", strict).items["cifras/unidades"]
+            self.assertEqual([q for ((_, (_, values)), _) in rows for q in values],
+                             [("5", "W"), ("10", "W"), ("15", "W"), ("20", "W")])
+
+    def test_formula_block_diagnostics(self):
+        html = '<div class="formula"><p>10 W</p>20 W × <b>I</b></div>'
+        for old, new, kind in (("20", "30", "fórmula"), ("×", "/", "fórmula"),
+                               ("</p>", "</p><p></p>", "estructura")):
+            a = self.page("es", html)
+            b = self.page("en", html.replace(old, new))
+            for left, right in ((a, b), (b, a)):
+                with self.subTest(old=old, reverse=left == b):
+                    self.assertEqual(self.diff(left, right), "")
+                    numeric = self.diff(left, right, pair_numbers=True)
+                    if old == "20":
+                        self.assertIn("TRA-05: cifras/unidades", numeric)
+                    else:
+                        self.assertEqual(numeric, "")
+                    self.assertIn("TRA-05: " + kind, self.diff(left, right, strict_pair=True))
+
     def test_formula_descendants(self):
         for wrapper in ('<div class="formula"><p>{}</p></div>',
                         '<p>z = alpha beta {} gamma</p>'):
@@ -302,6 +374,329 @@ class DocumentPairTests(unittest.TestCase):
         self.assertIn("falta versión", self.diff(no_version(es), no_version(en), strict_pair=True))
         for marker in ('<header><span class="badge">V2.1</span></header>', '<footer>V2.1</footer>'):
             self.assertIn("falta versión", self.diff(es, en.replace(marker, ""), strict_pair=True))
+
+    def check_numeric_pair(self, es, en, changed):
+        pages = [self.page("es", es), self.page("en", en)]
+        for pair in (pages, pages[::-1]):
+            for flag in ("", "--pair-numbers", "--strict-pair"):
+                expected = int(bool(flag) and changed)
+                err = StringIO()
+                with self.subTest(es=es, en=en, flag=flag, reverse=pair is not pages), \
+                        patch.object(Path, "read_text", side_effect=pair), \
+                        redirect_stdout(StringIO()), redirect_stderr(err):
+                    args = ["a.html", "--pair", "b.html"] + ([flag] if flag else [])
+                    self.assertEqual(main(args), expected, err.getvalue())
+                    if expected:
+                        self.assertIn("TRA-05: cifras/unidades", err.getvalue())
+                        self.assertIn("a.html L4, b.html L4", err.getvalue())
+                    else:
+                        self.assertEqual(err.getvalue(), "")
+
+    def test_numeric_powers(self):
+        for left, right, changed in (
+            ("10<sup>−3</sup>", "10<sup>+3</sup>", True),
+            ("10<sup>&minus;<b>3</b></sup>", "10⁻³", False),
+            ("1,5 × 10⁻³ V", "1.5 × 10⁻⁶ V", True),
+            ("10<sup>3</sup>", "103", True),
+            ("10<sup>3</sup>4", "10<sup>34</sup>", True),
+            ("10 m/s<sup>2</sup>", "10 m/s²", False),
+            ("10 m/s<sup>2</sup>", "10 m/s", True),
+            ("<a>10 m<sup>2</sup></a>", "10 m²", False),
+            ("10 m<sup>2</sup>", "10 m<sup>3</sup>", True),
+            ("10 km<sup><i>2</i></sup>", "10 km²", False),
+            ("5 s<sup>−1</sup>", "5 s⁻¹", False),
+            ("5 s<sup>−1</sup>", "5 s<sup>1</sup>", True),
+            ("1.234<sup>&#8722;2</sup>", "1,234<sup>-2</sup>", False),
+            ("1,20 × 10<sup><span>&#x2212;</span> 12</sup> W", "1.2 × 10⁻¹² W", False),
+            ("1,5 × 10<sup>−3</sup>", "1.5 × 10<sup>+3</sup>", True),
+            ("10<sup>−3</sup> W", "10⁻³ V", True),
+        ):
+            self.check_numeric_pair(f"<p>{left}</p>", f"<p>{right}</p>", changed)
+
+    def test_numeric_notes_and_ordinals(self):
+        note = '<sup><a href="#n">2</a></sup>'
+        suffix = '<span id="n">Nota</span>'
+        self.check_numeric_pair(f"<p>10{note}</p>{suffix}", f"<p>10 {note}</p>{suffix}", False)
+        self.check_numeric_pair('<p>10<a role="doc-noteref" href="#n"><sup>2</sup></a></p>' + suffix,
+                                f"<p>10{note}</p>{suffix}", False)
+        self.check_numeric_pair("<p>1.<sup>o</sup></p>", "<p>1<sup>st</sup></p>", False)
+        self.check_numeric_pair("<p>10<sup role='doc-noteref'>2</sup></p>",
+                                "<p>10<sup>2</sup></p>", True)
+
+    def test_numeric_container_order(self):
+        self.check_numeric_pair("<div>10 W<p>5 W</p></div>", "<div><p>5 W</p>10 W</div>", True)
+        self.check_numeric_pair("<div>1<p>5 W</p>23 W</div>", "<div>123 W<p>5 W</p></div>", True)
+        self.check_numeric_pair("<section>10 W<div>5 W</div></section>",
+                                "<section><div>5 W</div>10 W</section>", True)
+        self.check_numeric_pair("<div>1 234 W<p>5 W</p>23 W</div>",
+                                "<div>1,234 W<p>5 W</p>23 W</div>", False)
+
+    def test_numeric_currency_sign(self):
+        for left, right, changed in (
+            ("€−10", "$−10", True), ("−10 €", "€-10", False),
+            ("−10 millones de euros", "€−10 million", False),
+            ("−10 millones de euros", "€−10", True),
+            ("−1.234,50 €", "€1,234.50", True),
+            ("10–20 W", "10 - 20 W", False),
+            ("10,5 %", "10.5%", False),
+        ):
+            self.check_numeric_pair(f"<p>{left}</p>", f"<p>{right}</p>", changed)
+
+    def test_numeric_precision(self):
+        for left, right, changed in (
+            ("1,001", "1.002", True), ("1,001", "1.0010", False),
+            ("1,000000000000000001", "1.000000000000000002", True),
+        ):
+            self.check_numeric_pair(f"<p>{left}</p>", f"<p>{right}</p>", changed)
+
+    def test_numeric_note_units_and_targets(self):
+        def body(text):
+            return f'<p>{text}</p><span id="n">Nota</span><span id="m">Otra</span>'
+
+        inner = '<sup><a href="#n">2</a></sup>'
+        for note in (inner, '<a href="#n"><sup>2</sup></a>',
+                     '<A role="doc-noteref" href="#n"><SUP>2</SUP></A>'):
+            for left, right, changed in (
+                (f"10{inner} W", f"10{note} W", False),
+                (f"10 m{inner}", f"10 m{note}", False),
+                (f"10{note} W", f"10{note} V", True),
+                (f"10 {note} W", f"10 {note}", True),
+                (f"10 W{note}", f"10 V{note}", True),
+                (f"10{note} m²", f"10{note} km²", True),
+                (f"10{note} millones de euros", f"10{note} euros", True),
+                (f"10 millones de euros{note}", f"10 euros{note}", True),
+                (f"10{note} millones de euros", f"10{note} million euros", False),
+                (f"10{note} W", f"10{note.replace('2', '3')} W", True),
+                (f"10{note} 200 W", f"10 200 W{note}", True),
+                (f"10 W{note}", "10 V", True),
+                (f"10{note} %", f"10{note} ‰", True),
+                (f"10{note} €", f"10{note} $", True),
+                (f"10 millones{note} de euros", f"10 million{note} USD", True),
+            ):
+                self.check_numeric_pair(body(left), body(right), changed)
+            a = self.page("es", body(f"10{note} W"))
+            b = self.page("en", body(f"10{note.replace('#n', '#m')} W"))
+            for left, right in ((a, b), (b, a)):
+                self.assertEqual(self.diff(left, right, pair_numbers=True), "")
+                self.assertIn("cita o enlace interno", self.diff(left, right, strict_pair=True))
+
+    def test_numeric_styled_notes(self):
+        def body(text):
+            return f'<p>{text}</p><i id="n"></i>'
+
+        note = '<sup><a href="#n">2</a></sup>'
+        for styled in ('<sup class="badge"><a href="#n">2</a></sup>',
+                       '<a class="badge" href="#n"><sup>2</sup></a>',
+                       '<sup><a class="badge" href="#n">2</a></sup>',
+                       f'<span class="badge">{note}</span>'):
+            watts = body(f"10{styled} W")
+            self.check_numeric_pair(watts, body(f"10{styled} V"), True)
+            self.check_numeric_pair(watts, body(f"10{note} W"), False)
+            self.check_numeric_pair(watts, body(f"10 W{styled}"), False)
+            money = body(f"10{styled} millones de euros")
+            self.check_numeric_pair(money, body(f"10{styled} million euros"), False)
+            self.check_numeric_pair(money, body(f"10{styled} euros"), True)
+            self.check_numeric_pair(money, body(f"10{styled} million USD"), True)
+        mark = '<sup class="badge" role="doc-noteref">2</sup>'
+        self.check_numeric_pair(body(f"10{mark} W"), body(f"10{mark} V"), True)
+
+    def test_numeric_badge_around_formula(self):
+        engine = getattr(vl, "master", vl)
+        term = '<span class="formula">5 W</span>'
+        styled = f'<span class="badge">{term}</span>'
+        for shape in ('<p>10 W{}</p>', '<div class="formula">10 W{}</div>', '10 W{}'):
+            html = shape.format(styled)
+            self.check_numeric_pair(html, shape.format(term), False)
+            self.check_numeric_pair(html, html.replace("5 W", "8 W"), True)
+            for strict in (False, True):
+                rows = engine._Document(html, "es", strict).items["cifras/unidades"]
+                self.assertEqual([q for ((_, (_, values)), _) in rows for q in values],
+                                 [("10", "W"), ("5", "W")])
+
+    def test_badge_around_formula_and_note(self):
+        for note in ("", '<sup><a href="#n">2</a></sup>'):
+            html = ('<p><span class="badge"><span class="formula">P</span>'
+                    + note + '</span> = V × I</p><i id="n"></i>')
+            a = self.page("es", html)
+            b = self.page("en", html.replace("×", "/"))
+            for left, right in ((a, b), (b, a)):
+                self.assertEqual(self.diff(left, right, pair_numbers=True), "")
+                self.assertIn("TRA-05: fórmula", self.diff(left, right, strict_pair=True))
+            if note:
+                self.check_numeric_pair(html, html.replace(">2<", ">3<"), True)
+
+    def test_numeric_nested_badge_order(self):
+        for first in ("10 W", '<span class="badge">10 W</span>'):
+            body = f'<p><span class="badge">{first}<span class="badge">20 W</span></span></p>'
+            self.check_numeric_pair(body, body.replace("20 W", "30 W"), True)
+            self.check_numeric_pair(body, body.replace("20 W", "20 V"), True)
+            self.check_numeric_pair(body, body.replace("20 W", " 20 W"), False)
+
+    def test_exponent_with_nested_note(self):
+        note = '<sup role="doc-noteref">1</sup>'
+        html = f"<p>10 m<sup>2{note}</sup></p>"
+        self.check_numeric_pair(html, f"<p>10 m²{note}</p>", False)
+        self.check_numeric_pair(html, html.replace("2", "3"), True)
+        self.check_numeric_pair(html, html.replace(">1<", ">4<"), True)
+
+    def test_numeric_nested_styled_notes(self):
+        def body(text):
+            return f'<p>{text}</p><i id="n"></i>'
+
+        note = '<sup><a href="#n">2</a></sup>'
+        inner = '<sup><span class="badge"><a href="#n">2</a></span></sup>'
+        self.check_numeric_pair(body(f"10{inner} W"), body(f"10{note} W"), False)
+        self.check_numeric_pair(body(f"10{inner} W"), body(f"10{inner} V"), True)
+        nested = f"<sup>X{note}Y</sup>"
+        left = body(f"10 W{nested} y 20 W{note}")
+        right = body(f"10 W{nested} and 20 W{note}")
+        self.check_numeric_pair(left, right, False)
+        self.check_numeric_pair(left, right.replace(">2<", ">3<", 1), True)
+
+    def test_numeric_notes_survive_version_filter(self):
+        first = '<sup role="doc-noteref">2</sup>'
+        last = '<sup role="doc-noteref">3</sup>'
+        text = f"<header>V<span hidden>{first}</span>2.1 10 W{last}</header>"
+        self.check_numeric_pair(text, text, False)
+        self.check_numeric_pair(text, text.replace(">3<", ">4<"), True)
+
+    def test_year_and_amount_note_identity(self):
+        year = '<sup><a href="#n">1</a></sup>'
+        money = '<sup><a href="#m">2</a></sup>'
+
+        def body(text):
+            return f'<p>{text}</p><i id="n"></i><i id="m"></i>'
+
+        es = body(f"En 2025{year}, 10 €{money}")
+        self.check_numeric_pair(es, body(f"€10{year} in 2025{money}"), True)
+        self.check_numeric_pair(es, body(f"In 2025{year}, €10{money}"), False)
+        # Reordenar la frase no cambia las notas de cada cantidad. El orden
+        # de los enlaces internos se sigue comprobando por separado.
+        a = self.page("es", es)
+        b = self.page("en", body(f"€10{money} in 2025{year}"))
+        for left, right in ((a, b), (b, a)):
+            self.assertEqual(self.diff(left, right, pair_numbers=True), "")
+            strict = self.diff(left, right, strict_pair=True)
+            self.assertNotIn("cifras/unidades", strict)
+            self.assertIn("cita o enlace interno", strict)
+
+    def test_multiple_notes_per_amount(self):
+        a, b, c = (f'<sup role="doc-noteref">{i}</sup>' for i in (1, 2, 3))
+        es = f"<p>En 2025{a}, 10{b}{c} millones de euros</p>"
+        self.check_numeric_pair(es, f"<p>€10 million{b}{c} in 2025{a}</p>", False)
+        self.check_numeric_pair(es, f"<p>€10 million{a}{b} in 2025{c}</p>", True)
+        self.check_numeric_pair(es, f"<p>€10 million{c}{b} in 2025{a}</p>", True)
+
+    def test_numeric_linked_measurement(self):
+        def linked(text):
+            return f'<p><a href="#n">{text}</a></p><span id="n">Nota</span>'
+
+        self.check_numeric_pair(linked("10 m<SUP>2</SUP>"), linked("10 m²"), False)
+        self.check_numeric_pair("<p>10 m<sup><a>2</a></sup></p>", "<p>10 m²</p>", False)
+        self.check_numeric_pair(linked("10 m<sup>2</sup>"), linked("10 m³"), True)
+        self.check_numeric_pair(linked("10 m<sup>2</sup>"), linked("11 m²"), True)
+
+    def test_numeric_signed_currency_spacing(self):
+        for space in (" ", "&nbsp;", "&#8239;"):
+            self.check_numeric_pair("<p>−10 €</p>", f"<p>€−{space}10</p>", False)
+            for other in ("$−", "€+"):
+                self.check_numeric_pair(f"<p>€−{space}10</p>", f"<p>{other}{space}10</p>", True)
+
+    def test_numeric_nested_block_order(self):
+        for shape in ("<ul><li>{}</li></ul>", "<table><tr><td>{}</td></tr></table>",
+                      "<table><tr><th>{}</th></tr></table>", "<header>{}</header>",
+                      "<footer>{}</footer>", "<dl><dd>{}</dd></dl>"):
+            a = shape.format("10 W<p>5 W</p>")
+            self.check_numeric_pair(a, shape.format("<p>5 W</p>10 W"), True)
+            self.check_numeric_pair(a, shape.format(" <b>10</b> W <p>5 W</p> "), False)
+            self.check_numeric_pair(shape.format("Texto <p>5 W</p>"),
+                                    shape.format("<p>5 W</p>"), False)
+
+    def test_note_and_whitespace_do_not_group_digits(self):
+        suffix = '<span id="n">Nota</span>'
+        for separator in ('<sup><a href="#n">*</a></sup>', "\f"):
+            self.check_numeric_pair(f"<p>10{separator}200 W</p>{suffix}",
+                                    f"<p>10200 W{separator}</p>{suffix}", True)
+
+    def test_inline_formula_left_side(self):
+        for shape in ('<p>{}</p>', '<div>{}</div>', '{}'):
+            x = '<span class="formula">P</span> = V × I'
+            a = self.page("es", shape.format(x))
+            b = self.page("en", shape.format(x.replace("×", "/")))
+            self.assertIn("TRA-05: fórmula", self.diff(a, b, strict_pair=True))
+
+    def test_numeric_note_position(self):
+        for note in ('<sup><a href="#n">2</a></sup>', '<a href="#n"><sup>2</sup></a>'):
+            def body(text):
+                return f'<p>{text}</p><span id="n">Nota</span>'
+
+            for left, right, changed in (
+                (f"10 W{note} y 20 W", f"10 W and 20 W{note}", True),
+                (f"10{note} W y 20 W", f"10 W and 20{note} W", True),
+                (f"10 W{note} y 10 W", f"10 W and 10 W{note}", True),
+                (f"10 W{note} y 20 W{note}", f"10 W and 20 W{note}{note}", True),
+                (f"10 W, 20 W{note}, 30 W", f"10 W, 20 W, 30 W{note}", True),
+                (f"1.234,5{note} millones de euros y 20 W",
+                 f"€1,234.50 million{note} and 20 W", False),
+                (f"10 W{note} y 20 W", f"<b>10</b> W{note} and 20 W", False),
+            ):
+                self.check_numeric_pair(body(left), body(right), changed)
+
+    def test_inline_formula_boundaries(self):
+        for shape in ('<p>T<span class="formula">{}</span></p>',
+                      '<p>10 W<span class="formula">{}</span> W</p>',
+                      '<div>10 W<span class="badge">{}</span> W</div>'):
+            self.check_numeric_pair(shape.format(10), shape.format(20), True)
+        note = '<sup><a href="#n">2</a></sup>'
+        suffix = '<span id="n">Nota</span>'
+        self.check_numeric_pair(f"<p>En 2025, 10 €{note}</p>{suffix}",
+                                f"<p>€10{note} in 2025</p>{suffix}", False)
+
+    def test_inline_formula_operator(self):
+        for term in ('<span class="formula">V</span>', '<b>V</b>', '<mark class="formula">V</mark>',
+                     '<span class="badge">V</span>',
+                     '<em class="equation"><i>V</i></em>', '<math><mi>V</mi></math>'):
+            for shape in ("<p>{}</p>", "<div>{}</div>", "<table><tr><td>{}</td></tr></table>"):
+                text = shape.format(f"P = {term} × I")
+                a = self.page("es", text)
+                b = self.page("en", text.replace("×", "/"))
+                with self.subTest(term=term, shape=shape):
+                    self.assertEqual(self.diff(a, self.page("en", text), strict_pair=True), "")
+                    for left, right in ((a, b), (b, a)):
+                        self.assertEqual(self.diff(left, right), "")
+                        self.assertEqual(self.diff(left, right, pair_numbers=True), "")
+                        self.assertRegex(self.diff(left, right, strict_pair=True),
+                                         r"^TRA-05: fórmula, elemento \d+ \(es.html L4, en.html L4\)$")
+
+    def test_indented_heading_with_note_equal(self):
+        same = '<h2> 3.10. T<sup><a href="#n">2</a></sup></h2><i id="n"></i>'
+        self.check_numeric_pair(same, same, False)
+
+    def test_indented_heading_with_note_changed(self):
+        en = '<h2> 3.10. T<sup><a href="#n">2</a></sup></h2><i id="n"></i>'
+        self.check_numeric_pair(en.replace("3.10.", "3.1."), en, True)
+
+    def test_note_boundaries_and_decimals(self):
+        a = '<sup><a href="#n">2</a></sup>'
+        b = '<sup><a href="#m">3</a></sup>'
+
+        def block(tag, text):
+            return f'<{tag}>{text}</{tag}><i id="n"></i><i id="m"></i>'
+
+        for label in (f"{a} 3.10. T{b}", f"3.10.{a} T{b}", f"3.10{a}. T{b}"):
+            es = block("h3", "\n\t" + label + "&nbsp;")
+            self.check_numeric_pair(es, block("h3", label), False)
+            self.check_numeric_pair(es, block("h3", label.replace("3.10", "3.1")), True)
+        self.check_numeric_pair(block("h2", f"{a} 3.10. T 5 W{b}"),
+                                block("h2", f"3.10.{a} T 5 W{b}"), True)
+        self.check_numeric_pair(block("h2", f"3.10.{a} T 5 W{b}"),
+                                block("h2", f"3.10. T 5 W{a}{b}"), True)
+        self.check_numeric_pair(block("p", f"\n3,10{a}{b} W\n"),
+                                block("p", f"3.1 W{a}{b}"), False)
+        self.check_numeric_pair(block("p", f"\n3,10{a} W 5 W{b}\n"),
+                                block("p", f"3.1 W{a}{b} 5 W"), True)
+        self.check_numeric_pair(block("p", f"\nEn 2025, 10 €{a}\n"),
+                                block("p", f"€10{a} in 2025"), False)
 
     def test_numeric_scope(self):
         es = '<article id="p52-report" lang="es"><p>Nota</p><p>12,5 µV</p></article>'

@@ -31,6 +31,23 @@ Se comparan la estructura y los textos de MathML, el contenido de fórmulas marc
 
 Se reconocen algunos epígrafes, escalas de millones y grafías monetarias. En párrafos puede cambiar de posición un importe único junto al primer año. La interpretación de décadas escritas requiere varias fechas del mismo siglo y puede generar avisos. Escribir un espacio antes de la unidad de segundos evita confundirla con una década en inglés. Revisar siempre fechas, unidades, correspondencia entre cantidades y términos traducidos.
 
+## Qué añade REG-39
+
+Con `--pair-numbers` y `--strict-pair`, el validador distingue los exponentes de las llamadas de nota, conserva el signo de las cantidades monetarias y sigue el orden de lectura cuando se intercalan cifras y párrafos. Compara los decimales sin redondearlos. Una nota numérica enlazada se contrasta junto a la medida a la que acompaña.
+
+| Español | Inglés | Resultado esperado |
+| --- | --- | --- |
+| `10 km<sup>2</sup>` | `10 km²` | Coinciden. |
+| `1,001` | `1.0010` | Coinciden. |
+| `−10 €` | `€-10` | Coinciden. |
+| `10<sup>−3</sup>` | `10<sup>+3</sup>` | Difiere el exponente. |
+| `€−10` | `$−10` | Difiere la moneda. |
+| `1,001` | `1.002` | Difiere la cantidad. |
+
+En modo estricto se examina también la expresión que rodea a una fórmula en línea. En `P = <span class="formula">V</span> × I`, cambiar `×` por `/` debe producir un aviso de fórmula. El modo numérico por sí solo deja pasar ese cambio de operador. El modo básico conserva su comportamiento anterior.
+
+Consulta las [pruebas de REG-39](regresiones.md#reg-39--potencias-monedas-con-signo-orden-y-precisión-en-parejas-esen) y revisa cada aviso en su contexto. El validador no calcula la expresión ni decide si las magnitudes son correctas.
+
 ## Pruebas sin red
 
 Desde `examples/nauscopio/` ejecuta `python -B -m unittest -b tools/test_validate_local.py`. Para comprobar el adaptador de Chat On Steroids repite la orden desde `profiles/chat-on-steroids/` con el motor incluido.
