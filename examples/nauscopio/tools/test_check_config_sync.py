@@ -126,6 +126,128 @@ class ConfigSyncTests(unittest.TestCase):
         git("add", "--", "tools/validate_local.py")
         self.assertEqual(sync.check_index(root, entry), ([], []))
 
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_public_config_index(self):
+        names = ("global/skills/demo/SKILL.md", "profiles/a/.agents/skills/demo/references/a.md",
+                 "profiles/orca/AGENTS.md", "profiles/a/AGENTS.override.md",
+                 "global/mcp_config.example.json", "examples/nauscopio/tools/mcp-assets-readonly.example.json")
+        root = self.root / "public"
+        root.mkdir()
+        for name in (*names, "notes.md"):
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"original\n")
+        def git(*args):
+            subprocess.run(["git", *args], cwd=root, capture_output=True, check=True)
+        git("init", "-q")
+        git("add", "--", ".")
+        def check():
+            return sync.public_config_index(root, sync.public_files(root))
+        index = root / ".git/index"
+        before = index.read_bytes()
+        (root / "notes.md").write_bytes(b"outside selection\n")
+        self.assertEqual(check(), ([], []))
+        for name in names:
+            with self.subTest(name=name):
+                (root / name).write_bytes(b"modified\n")
+                self.assertEqual(check(), (["Índice distinto del archivo probado: " + name], []))
+                (root / name).write_bytes(b"original\n")
+                self.assertEqual(check(), ([], []))
+        extra = "global/skills/demo/new.md"
+        (root / extra).touch()
+        self.assertEqual(check(), (["Ausente del índice: " + extra], []))
+        self.assertEqual(before, index.read_bytes())
+
+    def test_public_instructions(self):
+        for head in ("", "---\nname: ejemplo\ndescription: Uso\n---\n"):
+            def check(body):
+                return sync.has_instructions(head + body, skill=bool(head))
+            self.assertFalse(sync.has_instructions(head.rstrip(), skill=bool(head)))
+            for empty in ("", "  \n", "# Título\n<!-- nota\ninterna -->\n", "---\n---\n# Título", "---\n\n---"):
+                self.assertFalse(check(empty))
+            for body in ("# Uso\nConsulta [la guía](guia.md).", "#etiqueta útil",
+                         "---\n\nComprueba la fuente.\n\n---", "---\nComprueba la fuente.\n---"):
+                self.assertTrue(check(body))
+
+    def test_public_instruction_blocks(self):
+        for skill, eol, prefix in product((False, True), ("\n", "\r\n", "\r"),
+                                          ("", "- ", "> ", "1. > ", "> + ")):
+            head = ["---", "name: demo", "---"] if skill else []
+            def check(*lines):
+                return sync.has_instructions(eol.join(head + list(lines)), skill=skill)
+
+            with self.subTest(skill=skill, eol=eol, prefix=prefix):
+                self.assertFalse(check(prefix + "## Demo"))
+                self.assertFalse(check("~~~", prefix + "# Demo", "> ~~~", "Example", "~~~"))
+                self.assertTrue(check("> - ~~~", ">   code", ">   ~~~", "> Check."))
+                self.assertFalse(check(prefix + "<!-- Example -->"))
+                self.assertTrue(check(prefix + "Check the source."))
+                self.assertTrue(check(prefix + "<!--", "~~~", "-->", "Check."))
+                for marker in ("~~~~", "````"):
+                    opening = prefix + marker + " txt"
+                    self.assertFalse(check(opening, "Example", marker))
+                    self.assertTrue(check(opening, "<!--", marker + "\t ", "Check."))
+                    for wrong in (marker[:-1], marker + " text", "~~~" if marker[0] == "`" else "```"):
+                        self.assertFalse(check(opening, wrong, "Example", marker))
+                for sep in "\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+                    self.assertFalse(check(prefix + "# Demo" + sep + "Example"))
+                    self.assertFalse(check(prefix + "~~~", "~~~" + sep, "Example", "~~~"))
+
+    def test_literal_markers_inside_public_fences(self):
+        # A list continues with indentation, a quote with its own > markers.
+        containers = (("- ", "  "), ("> ", "> "), ("> - ", ">   "),
+                      ("1. > ", "   > "), ("- > > ", "  > > "), ("-\t", "\t"))
+        for skill, eol, (opening, continuation), marker in product(
+                (False, True), ("\n", "\r\n", "\r"), containers, ("~~~", "```")):
+            head = ["---", "name: demo", "description: Check", "---"] if skill else []
+            for literal in ("> ", "- ", "1. ", "+\t"):
+                with self.subTest(skill=skill, eol=eol, opening=opening, marker=marker, literal=literal):
+                    start = head + [opening + marker, continuation + literal + marker]
+                    end = continuation + marker
+                    self.assertTrue(sync.has_instructions(eol.join(start + [end, "Lee."]), skill=skill))
+                    example = start + [continuation + "example", end + "\t "]
+                    self.assertFalse(sync.has_instructions(eol.join(example), skill=skill))
+
+    def test_skill_frontmatter_delimiters(self):
+        markers = ("---", "  ---", "---  ", "\t---", "---\t", " \t---\t ")
+        for opening, closing, eol in product(markers, markers, ("\n", "\r\n")):
+            head = eol.join((opening, "name: demo", "description: Test", closing))
+            with self.subTest(opening=opening, closing=closing, eol=eol):
+                for body in ("", eol, eol + "# Demo"):
+                    self.assertFalse(sync.has_instructions(head + body, skill=True))
+                self.assertTrue(sync.has_instructions(head + eol + "Check the source.", skill=True))
+
+    def test_only_initial_skill_block_is_metadata(self):
+        block = "---  \nCheck the source.\n\t---\n# Demo"
+        self.assertTrue(sync.has_instructions("\n" + block, skill=True))
+        self.assertTrue(sync.has_instructions(block, skill=False))
+        self.assertTrue(sync.has_instructions("\n" + block, skill=False))
+
+    def test_public_mcp_examples(self):
+        import json
+        assets = "examples/nauscopio/tools/mcp-assets-readonly.example.json"
+        for text in ("{", "null", "{}", '{"mcpServers":{}}', '{"mcpServers":{"x":{}}}'):
+            self.assertTrue(sync.check_mcp_example(assets, text))
+        def example(args):
+            return json.dumps({"mcpServers": {"demo": {"command": "npx", "args": args}}})
+        valid = '{"mcpServers":{"x":{"command":"demo","timeout":%s}}}'
+        for token in ("NaN", "Infinity", "-Infinity"):
+            self.assertTrue(sync.check_mcp_example(assets, valid % token))
+            self.assertFalse(sync.check_mcp_example(assets, valid % json.dumps(token)))
+        flags = ["--read-only", "--confine-roots"]
+        for package in ("@modelcontextprotocol/server-filesystem", "@modelcontextprotocol/server-filesystem@0"):
+            self.assertFalse(sync.check_mcp_example(assets, example([package, *reversed(flags)])))
+            self.assertFalse(sync.check_mcp_example(assets, example([package, *flags, "--", "assets"])))
+            for prefix in (["--"], ["--read-only-dir"], ["--transport"]):
+                self.assertTrue(sync.check_mcp_example(assets, example([package, *prefix, *flags])))
+            self.assertTrue(sync.check_mcp_example(assets, example([package, flags[0], "--", flags[1]])))
+            for flag in flags:
+                self.assertTrue(sync.check_mcp_example(assets, example([package, flag])))
+            self.assertTrue(sync.check_mcp_example(assets, example([*flags, package])))
+        self.assertFalse(sync.check_mcp_example(assets, example(["otro"])))
+        self.assertFalse(sync.check_mcp_example("global/mcp_config.example.json",
+                                                '{"mcpServers":{"otro":{"url":"https://example.org"}}}'))
+
     def test_registry(self):
         registry = "| REG-26 | texto |\n## REG-35 · Imagen\n## REG-36 · Scripts\n"
         self.assertFalse(sync.check_registry(registry))
