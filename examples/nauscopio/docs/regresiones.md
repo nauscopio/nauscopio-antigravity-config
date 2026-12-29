@@ -87,3 +87,21 @@ Con `--pair-numbers`, comparar `<html lang="es"><span>10 W</span></html>` con `<
 ## REG-38 · Orden de las cantidades cuando solo un idioma declara `<body>`
 
 Comparar `<html lang="es"><body><span>10 W</span><p>7 W</p></body></html>` con `<html lang="en"><span>10 W</span><p>7 W</p></html>` y repetir con `<body>` solo en inglés. Con `--pair-numbers`, ambos pares deben devolver 0. Si se cambia una cantidad, su unidad o el orden de los valores, deben devolver 1 con el aviso de cifras y unidades. El modo estricto debe conservar además la comparación de fórmulas. Las cantidades del título de un SVG cuentan aunque se omita el cuerpo. El título del documento queda fuera. Véanse las pruebas `test_optional_body_*` del [validador](../tools/test_validate_local.py).
+
+## REG-39 · Potencias, monedas con signo, orden y precisión en parejas ES/EN
+
+Usar `DocumentPairTests.page` de [test_validate_local.py](../tools/test_validate_local.py) con cada par en ambos órdenes. En párrafos, `10<sup>−3</sup>` frente a `10<sup>+3</sup>`, `10 m<sup>2</sup>` frente a `10 m<sup>3</sup>`, `€−10` frente a `$−10` y `1,001` frente a `1.002` deben dar salida 1 con el diagnóstico `TRA-05: cifras/unidades` en los modos `--pair-numbers` y `--strict-pair`. También debe detectarse el desplazamiento de `10 W` desde antes hasta después de `<p>5 W</p>` dentro de un `div`. La comparación básica debe seguir dando 0 en estos ejemplos.
+
+Comprobar salida 0 para `10<sup>&minus;<b>3</b></sup>` y `10⁻³`, `10 km<sup>2</sup>` y `10 km²`, `−10 €` y `€-10`, `1,001` y `1.0010`. La prueba de precisión debe fallar si se trunca la fracción a dos cifras. Se admite espacio entre signo y cifra en `€− 10`. No se convierten unidades ni se evalúan expresiones.
+
+Con `10<sup><a href="#n">2</a></sup> W` y destino `#n` existente, intercambiar el anidamiento de `a` y `sup` debe dar 0. Cambiar solo el 2 a 3, suprimir W o cambiar W a V debe dar 1 en ambos modos numéricos. Repetir con la llamada tras W y con millones de euros frente a euros. Si cambia únicamente el destino entre dos anclas existentes, se exige el aviso de enlace interno en modo estricto. Comprobar también el orden con párrafos dentro de listas, celdas, cabeceras y pies.
+
+El comparador separa las cifras de una llamada marcada del texto que contiene la medida. Reconoce enlaces dentro de `sup`, superíndices al comienzo de un enlace interno y marcas explícitas como `role="doc-noteref"`. Si el enlace ya contiene la medida, conserva su potencia. Un entero sin marca de nota en `sup` contiguo a una cifra o unidad reconocida se interpreta como exponente. Las notas ambiguas requieren revisión humana.
+
+En `10 W<sup><a href="#n">2</a></sup> y 20 W`, trasladar la llamada a la segunda medida debe producir un aviso de cifras en ambos modos opcionales, aunque se conserven el número y el destino. Una llamada entre la cifra y su unidad o escala sigue asociada a esa medida. En `P = <span class="formula">V</span> × I`, cambiar solo × por / debe producir un aviso de fórmula exclusivamente en modo estricto. Repetir en ambos sentidos y comprobar que la comparación básica no informa de estos dos cambios.
+
+En epígrafes con sangría y llamadas enlazadas, comparar `3.10. T` consigo mismo y con `3.1. T` en ambos sentidos. Solo el segundo par debe avisar en los dos modos opcionales. Conservar las llamadas al recortar espacios exteriores y al reconocer el epígrafe. Como control, en un párrafo ordinario `3,10 W` y `3.1 W` representan la misma cantidad.
+
+Dentro de `div.formula`, un salto con sangría entre `<p>10 W</p><p>20 W</p>` debe dar 0. En `<p>10 W</p>20 W`, cambiar 20 por 30 debe avisar de cifras en ambos modos opcionales y de fórmula en estricto. Contar una sola vez cada medida en orden de lectura, conservar las unidades en línea y comprobar en estricto los operadores y la estructura de los párrafos.
+
+En una fórmula con otra fórmula en línea, probar `10 V<span class="formula">−3 V</span>` frente a +3 V y `2x<span class="formula">10 W</span>` frente a 20 W. En ambos sentidos deben avisar los dos modos opcionales. Repetir con el primer término marcado y con dos hermanos. Un espacio entre los términos debe ser inocuo. Conservar unidades, exponentes y separadores decimales repartidos entre nodos.
