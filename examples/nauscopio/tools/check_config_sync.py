@@ -309,17 +309,56 @@ def check_mcp_example(rel, text):
 
 def has_instructions(text, *, skill):
     # AGENTS can open with a thematic break. Only skills use a metadata block.
-    body = text
-    if skill:
-        lines = text.split("\n")
-        if lines[0].strip() == "---":
-            for i in range(1, len(lines)):
-                if lines[i].strip() == "---":
-                    body = "\n".join(lines[i+1:]).strip()
-                    break
-    body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
-    return any(line.strip() and not THEMATIC_BREAK.fullmatch(line) and not re.match(r"^ {0,3}#{1,6}(?:\s|$)", line)
-               for line in body.splitlines())
+    # Keep Unicode separators inside the physical line, including fence tails.
+    lines = re.split(r"\r\n?|\n", text)
+    if skill and lines[0].strip() == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                lines = lines[i+1:]
+                break
+
+    closing = None
+    comment = False
+    for raw in lines:
+        line = raw.expandtabs(4)
+        if closing:
+            # Lists continue with indentation. Extra quote or list markers
+            # inside the example are literal, not part of the closing fence.
+            if nested:
+                continuation = re.match(r"(?: *>)* *", line)
+                if continuation[0].count(">") > quote_depth:
+                    continue
+                line = line[continuation.end():]
+            if closing.fullmatch(line.rstrip(" ")):
+                closing = None
+            continue
+
+        prefix = re.match(r" *(?:(?:[-+*]|[0-9]{1,9}[.)]) +|> *)*", line)
+        line = line[prefix.end():]
+        if not comment:
+            opening = FENCE_OPEN.match(line)
+            if opening:
+                fence = opening[1]
+                if fence[0] != "\x60" or "\x60" not in line[opening.end():]:
+                    nested = bool(prefix[0].strip())
+                    quote_depth = prefix[0].count(">")
+                    closing = re.compile(r" {0,3}" + re.escape(fence[0]) + "{%d,}" % len(fence))
+                    continue
+
+        # Comment delimiters in examples and fences in comments are literal.
+        if comment:
+            _, end, line = line.partition("-->")
+            if not end:
+                continue
+            comment = False
+        line = re.sub(r"<!--.*?-->", "", line)
+        line, start, _ = line.partition("<!--")
+        comment = bool(start)
+        line = line.strip(" ")
+        if line.strip() and line not in ("-", "*", "+") and not THEMATIC_BREAK.fullmatch(line):
+            if not re.match(r"^#{1,6}(?:\s|$)", line):
+                return True
+    return False
 
 
 def public_config_index(repo, files):

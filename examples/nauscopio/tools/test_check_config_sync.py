@@ -169,6 +169,45 @@ class ConfigSyncTests(unittest.TestCase):
                          "---\n\nComprueba la fuente.\n\n---", "---\nComprueba la fuente.\n---"):
                 self.assertTrue(check(body))
 
+    def test_public_instruction_blocks(self):
+        for skill, eol, prefix in product((False, True), ("\n", "\r\n", "\r"),
+                                          ("", "- ", "> ", "1. > ", "> + ")):
+            head = ["---", "name: demo", "---"] if skill else []
+            def check(*lines):
+                return sync.has_instructions(eol.join(head + list(lines)), skill=skill)
+
+            with self.subTest(skill=skill, eol=eol, prefix=prefix):
+                self.assertFalse(check(prefix + "## Demo"))
+                self.assertFalse(check("~~~", prefix + "# Demo", "> ~~~", "Example", "~~~"))
+                self.assertTrue(check("> - ~~~", ">   code", ">   ~~~", "> Check."))
+                self.assertFalse(check(prefix + "<!-- Example -->"))
+                self.assertTrue(check(prefix + "Check the source."))
+                self.assertTrue(check(prefix + "<!--", "~~~", "-->", "Check."))
+                for marker in ("~~~~", "````"):
+                    opening = prefix + marker + " txt"
+                    self.assertFalse(check(opening, "Example", marker))
+                    self.assertTrue(check(opening, "<!--", marker + "\t ", "Check."))
+                    for wrong in (marker[:-1], marker + " text", "~~~" if marker[0] == "`" else "```"):
+                        self.assertFalse(check(opening, wrong, "Example", marker))
+                for sep in "\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+                    self.assertFalse(check(prefix + "# Demo" + sep + "Example"))
+                    self.assertFalse(check(prefix + "~~~", "~~~" + sep, "Example", "~~~"))
+
+    def test_literal_markers_inside_public_fences(self):
+        # A list continues with indentation, a quote with its own > markers.
+        containers = (("- ", "  "), ("> ", "> "), ("> - ", ">   "),
+                      ("1. > ", "   > "), ("- > > ", "  > > "), ("-\t", "\t"))
+        for skill, eol, (opening, continuation), marker in product(
+                (False, True), ("\n", "\r\n", "\r"), containers, ("~~~", "```")):
+            head = ["---", "name: demo", "description: Check", "---"] if skill else []
+            for literal in ("> ", "- ", "1. ", "+\t"):
+                with self.subTest(skill=skill, eol=eol, opening=opening, marker=marker, literal=literal):
+                    start = head + [opening + marker, continuation + literal + marker]
+                    end = continuation + marker
+                    self.assertTrue(sync.has_instructions(eol.join(start + [end, "Lee."]), skill=skill))
+                    example = start + [continuation + "example", end + "\t "]
+                    self.assertFalse(sync.has_instructions(eol.join(example), skill=skill))
+
     def test_skill_frontmatter_delimiters(self):
         markers = ("---", "  ---", "---  ", "\t---", "---\t", " \t---\t ")
         for opening, closing, eol in product(markers, markers, ("\n", "\r\n")):
