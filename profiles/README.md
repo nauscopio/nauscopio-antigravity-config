@@ -8,6 +8,7 @@ Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](
 | --- | --- |
 | Antigravity / Gemini | [Configuración global y proyecto](../README.md) |
 | Orca con Codex | [Consulta editorial](#orca-con-codex) · [Fragmento de AGENTS.md](orca/AGENTS.md) |
+| Revisores de Orca | [Astra y Neon para texto](orca/astra-neon.md) · [Pruebas sin conexión](VALIDACION.md#astra-y-neon-en-windows) |
 | T3 Code | [Cuatro acciones para el proyecto](t3/README.md) |
 | ChatGPT personal y proyecto | [ChatGPT R2 / R9](chatgpt/README.md) |
 | Chat On Steroids | [CoS R9 y adaptador V1.6-R7](chat-on-steroids/README.md) |
