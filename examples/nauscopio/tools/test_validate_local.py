@@ -951,16 +951,37 @@ class ValidateLocalTests(unittest.TestCase):
             "COD-03: error de sintaxis JS (script, bloque en L3)",
         ])
 
-    def test_check_js_recovery_deadline(self):
-        blocks = [(False, line, "void 0") for line in range(1, 65)]
+    def test_check_js_recovery_deadline_per_block(self):
+        blocks = [(False, line, f"void {line}") for line in range(1, 65)]
         findings = []
         with patch("time.monotonic", side_effect=[0, 1] + [16] * 63), \
                 patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("node", 15)) as invoke:
             self._js_engine.check_js_syntax(blocks, findings)
-        self.assertEqual([call.kwargs["timeout"] for call in invoke.call_args_list], [15, 14])
+        self.assertEqual([call.kwargs["timeout"] for call in invoke.call_args_list], [15] * (1 + len(blocks)))
+        self.assertEqual([call.kwargs["input"] for call in invoke.call_args_list[1:]],
+                         [code.encode() for _, _, code in blocks])
         self.assertEqual(findings, [
             f"SIN ACCESO: Node.js en L{line} (TimeoutExpired)" for line in range(1, 65)
         ])
+
+    def test_check_js_recovery_timeout_keeps_later_syntax_error(self):
+        html = "<script>void 0</script>\n<script>const = ;</script>"
+        for batch in (subprocess.TimeoutExpired("node", 15), subprocess.CompletedProcess([], 0, b"EE", b"")):
+            responses = [batch, subprocess.TimeoutExpired("node", 15),
+                         subprocess.CompletedProcess([], 1, b"", b"SyntaxError")]
+            err = StringIO()
+            # El primer reintento consume los 15 s completos. El segundo conserva su turno.
+            with self.subTest(batch=batch), patch.object(Path, "read_text", return_value=html), \
+                    patch("time.monotonic", side_effect=[0, 0, 15]), \
+                    patch.object(subprocess, "run", side_effect=responses) as invoke, \
+                    redirect_stdout(StringIO()), redirect_stderr(err):
+                self.assertEqual(main(["caso.html", "--check-js"]), 1)
+                self.assertEqual([call.kwargs["input"] for call in invoke.call_args_list[1:]],
+                                 [b"void 0", b"const = ;"])
+                self.assertEqual(err.getvalue().splitlines(), [
+                    "caso.html: SIN ACCESO: Node.js en L1 (TimeoutExpired)",
+                    "caso.html: COD-03: error de sintaxis JS (script, bloque en L2)",
+                ])
 
     def test_check_js_one_shot_triples(self):
         for outer in (list, tuple, iter):

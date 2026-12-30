@@ -601,6 +601,8 @@ def check_blogger_js(code, line, findings, notes, *, is_module=False):
     check_blogger_blocks([(is_module, line, code)], findings, notes)
 
 
+_JS_TIMEOUT = 15
+
 # Un Script independiente por bloque, sin envoltorio CommonJS ni ejecución.
 _CHECK_CLASSICS = """
 const fs = require('fs'), vm = require('vm');
@@ -646,14 +648,12 @@ def _js_batches(blocks):
 
 
 def _check_classics(node, batch, findings):
-    from time import monotonic
-
     payload = json.dumps([code for _, _, code in batch], ensure_ascii=False).encode("utf-8")
     first = batch[0][1]
     failure = None
     try:
         proc = subprocess.run([node, "-e", _CHECK_CLASSICS], input=payload,
-                              capture_output=True, timeout=15)
+                              capture_output=True, timeout=_JS_TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as err:
         failure = f"SIN ACCESO: Node.js en L{first} ({type(err).__name__})"
     else:
@@ -663,20 +663,15 @@ def _check_classics(node, batch, findings):
             failure = f"SIN ACCESO: respuesta inválida de Node.js en L{first}"
 
     # Una respuesta incompleta no acredita ningún bloque. Conservar el fallo
-    # aunque el reintento funcione y compartir 15 s entre todas las recuperaciones.
+    # y dar a cada reintento su propio plazo para no perder errores posteriores.
     if failure:
         findings.append(failure)
     statuses = b"E" * len(batch) if failure else proc.stdout
-    deadline = monotonic() + 15
     for index, (block, status) in enumerate(zip(batch, statuses)):
         _, line, _ = block
         if status == ord("E"):
             errors = []
-            remaining = deadline - monotonic()
-            if remaining > 0:
-                _check_single_js(node, block, errors, timeout=remaining)
-            else:
-                errors.append(f"SIN ACCESO: Node.js en L{line} (TimeoutExpired)")
+            _check_single_js(node, block, errors, retry=True)
             if not errors and not failure:
                 findings.append(f"SIN ACCESO: fallo de compilación de Node.js en L{line}")
             elif index or errors != [failure]:
@@ -704,7 +699,7 @@ def check_js_syntax(blocks, findings):
             _check_single_js(node, batch[0], findings)
 
 
-def _check_single_js(node, block, findings, *, timeout=None):
+def _check_single_js(node, block, findings, *, retry=False):
     is_module, line, code = block
     if not code.strip():
         findings.append(f"COD-03: bloque JS vacío (L{line})")
@@ -720,18 +715,18 @@ def _check_single_js(node, block, findings, *, timeout=None):
             cmd,
             input=code.encode("utf-8"),
             capture_output=True,
-            timeout=15 if timeout is None else timeout,
+            timeout=_JS_TIMEOUT,
         )
     except (OSError, subprocess.TimeoutExpired) as err:
         findings.append(f"SIN ACCESO: Node.js en L{line} ({type(err).__name__})")
         return
     if proc.returncode != 0:
         stderr = proc.stderr.decode("utf-8", errors="replace")
-        if "SyntaxError" in stderr and (timeout is None or proc.returncode == 1):
+        if "SyntaxError" in stderr and (not retry or proc.returncode == 1):
             findings.append(f"COD-03: error de sintaxis JS ({mode}, bloque en L{line})")
         else:
             findings.append(f"SIN ACCESO: Node.js terminó con código {proc.returncode} en L{line}")
-    elif timeout is not None and proc.stdout:
+    elif retry and proc.stdout:
         findings.append(f"SIN ACCESO: respuesta inválida de Node.js en L{line}")
 
 
