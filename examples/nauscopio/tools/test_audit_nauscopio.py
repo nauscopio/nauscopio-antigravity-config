@@ -63,6 +63,68 @@ def make_valid_page(
 </html>"""
 
 
+class PageParserMarkerTests(unittest.TestCase):
+    def test_text_does_not_scan_open_tags(self):
+        class Stack(list):
+            def __iter__(self):
+                raise AssertionError("Unexpected ancestor scan")
+
+        parser = aud.PageParser()
+        parser.feed("<ul>" + "<li>x" * 100)
+        parser._marker_exclusions = Stack(parser._marker_exclusions)
+        parser.feed("TODO<pre>[[</pre>pendiente de redactar")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["TODO", "pendiente de redactar"])
+
+    def test_nested_exclusions_and_empty_elements(self):
+        parser = aud.PageParser()
+        parser.feed("<pre><code>TODO<br/>[[</code><pre></pre>TODO</pre>")
+        parser.feed("<style>TODO</style><script>[[</script>")
+        parser.feed("<code/><pre/><script/><style/><img src='x'>TODO")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["TODO"])
+
+    def test_mismatched_closes_use_the_popped_tag(self):
+        parser = aud.PageParser()
+        parser.feed("</pre><pre><b></pre>TODO</span>[[")
+        parser.feed("<div><code></div>TODO</code>pendiente de redactar")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["[[", "TODO", "pendiente de redactar"])
+
+    def test_marker_exclusions_match_open_ancestors(self):
+        parser = aud.PageParser()
+        # Expected open tags follow the original one-pop rule, even for mismatched closes.
+        steps = (
+            ("</pre>", ""), ("<pre>", "pre"), ("<co", "pre"), ("de>", "pre code"),
+            ("<br>", "pre code"), ("<img/>", "pre code"), ("<b>", "pre code b"),
+            ("</code>", "pre code"), (None, "pre code"), ("</div>", "pre"),
+            ("<style>", "pre style"), ("</style>", "pre"), ("</pre>", ""),
+            ("<script>", "script"), ("</script>", ""), ("<div>", "div"),
+            ("<pre/>", "div"), ("<code>", "div code"), ("</div>", "div"),
+        )
+        for chunk, opened in steps:
+            with self.subTest(chunk=chunk, opened=opened):
+                if chunk is None:
+                    parser.reset()
+                else:
+                    parser.feed(chunk)
+                tags = opened.split()
+                expected = [any(t in {"pre", "code", "script", "style"} for t in tags[:i])
+                            for i in range(len(tags) + 1)]
+                self.assertEqual(parser._marker_exclusions, expected)
+
+    def test_incremental_feed_and_reset_keep_open_tags(self):
+        parser = aud.PageParser()
+        parser.feed("<co")
+        parser.feed("de>TODO<br>")
+        # HTMLParser.reset discards pending input but keeps PageParser state.
+        parser.reset()
+        parser.feed("TODO</co")
+        parser.feed("de>[[")
+        parser.close()
+        self.assertEqual(parser.visible_markers, ["[["])
+
+
 class AuditNauscopioTests(unittest.TestCase):
 
     def test_catalogue_links_respect_origin(self):
@@ -171,6 +233,71 @@ class AuditNauscopioTests(unittest.TestCase):
         self.assertIn("GOV-04", rules)
         self.assertIn("CNT-01", rules)
         self.assertIn("CNT-06", rules)
+
+    def test_reciprocity_reuses_prefix_and_keeps_duplicate_findings(self):
+        def page(name, *links):
+            return aud.PageAudit(
+                url=f"https://example.org/p/{name}", status_code=200,
+                hreflangs=[("en", link) for link in links],
+            )
+
+        a, b, c = page("a", "t", "t"), page("b", "t"), page("c", "t", "t")
+        target = page("t", "", "b#part", "/p/a?m=1")
+        target.final_url = "https://example.org/other/t"
+        with patch.object(aud, "urljoin", wraps=aud.urljoin) as join:
+            findings, _ = aud.audit_cross_page([a, b, c, target])
+        self.assertEqual([(f.url, f.rule_id) for f in findings],
+                         [(c.url, "COD-07.C/CNT-05")] * 2)
+        # Each non-empty link needs at most one forward and one reverse lookup.
+        self.assertLessEqual(join.call_count, 2 * 7)
+
+        target.hreflangs.clear()
+        findings, _ = aud.audit_cross_page([a, target])
+        self.assertEqual([f.url for f in findings], [a.url, a.url])
+
+    def test_reciprocity_does_not_retain_expanded_relative_urls_per_link(self):
+        class TrackedURL(str):
+            pass
+
+        root = "https://example.org/" + "x" * 4096 + "/"
+        names = [str(i) for i in range(8)]
+        pages = [aud.PageAudit(root + name, status_code=200,
+                               hreflangs=[("en", other + "?track") for other in names])
+                 for name in names]
+        pages[-1].hreflangs.append(("x-default", "0?check"))
+        normalize = aud.normalize_url
+        refs = []
+        retained = []
+
+        def track(url):
+            value = normalize(url)
+            if url.endswith("?track"):
+                value = TrackedURL(value)
+                refs.append(weakref.ref(value))
+            elif url.endswith("?check"):
+                # Sample during the crossing, before the local index is released.
+                gc.collect()
+                retained.append(sum(ref() is not None for ref in refs))
+            return value
+
+        with patch.object(aud, "normalize_url", track):
+            self.assertEqual(aud.audit_cross_page(pages, check_orphans=False), ([], []))
+        self.assertTrue(refs)
+        self.assertTrue(retained)
+        self.assertLessEqual(max(retained), len(pages) + 1)
+
+    def test_reciprocity_stops_before_malformed_link_and_resumes_in_order(self):
+        a, b, t = ("https://example.org/" + name for name in "abt")
+        first = aud.PageAudit(a, status_code=200, hreflangs=[("en", t)] * 2)
+        second = aud.PageAudit(b, status_code=200, hreflangs=[("es", t)])
+        target = aud.PageAudit(t, status_code=200,
+                               hreflangs=[("x-default", a), ("es", "http://[")])
+        with patch.object(aud, "urljoin", wraps=aud.urljoin) as join:
+            with self.assertRaises(ValueError):
+                aud.audit_cross_page([first, second, target])
+        # Only the query from b needs the invalid suffix.
+        self.assertEqual([call.args for call in join.call_args_list][-2:],
+                         [(b, t), (t, "http://[")])
 
     def test_hreflang_reciprocity_pass_and_fail(self) -> None:
         es_url = "https://nauscopio.blogspot.com/p/test-es.html"

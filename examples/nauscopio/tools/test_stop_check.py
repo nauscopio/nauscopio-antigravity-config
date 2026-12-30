@@ -39,12 +39,31 @@ class StopHookTests(unittest.TestCase):
             cwd=self.root)
         self.assertCountEqual(status.decode().rstrip("\0").split("\0"), ["?? " + p for p in paths])
 
-    def hook(self, workspace=None, execution=0):
+    def hook(self, workspace=None, execution=0, node_args=()):
         root = workspace if workspace is not None else self.root
-        result = subprocess.run(["node", str(HOOK)], input=json.dumps({
+        result = subprocess.run(["node", *node_args, str(HOOK)], input=json.dumps({
             "workspacePaths": [str(root)], "executionNum": execution,
         }), text=True, encoding="utf-8", capture_output=True, timeout=60, check=True)
         return json.loads(result.stdout)
+
+    def test_unittest_timeout_ms(self):
+        self.suite("validate_local")
+        # Observe the actual call without delaying or replacing the Python suite.
+        self.put("trace.cjs", """
+const cp = require("node:child_process");
+const spawn = cp.spawnSync;
+cp.spawnSync = (command, args, options) => {
+  if (command === "python" && args.includes("unittest")) {
+    require("node:fs").appendFileSync(require("node:path").join(__dirname, "timeouts.jsonl"), JSON.stringify(options.timeout) + "\\n");
+  }
+  return spawn(command, args, options);
+};
+require("node:module").syncBuiltinESMExports();
+""")
+        result = self.hook(node_args=("--require", str(self.root / "trace.cjs")))
+        self.assertEqual(result["status"], "verified")
+        lines = (self.root / "timeouts.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([json.loads(line) for line in lines], [60000])
 
     def test_ine_failure_is_reported(self):
         self.put("tools/check_ine_series.py", "# fixture")

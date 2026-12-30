@@ -1,3 +1,22 @@
+# Astra y Neon en Windows
+
+**28 de diciembre de 2026 · Ensayo local sin conexión.** Se probó cada cliente por separado en una sesión desechable de Windows Sandbox, con una cuenta estándar y una carpeta de trabajo vacía. Se desactivaron la red y la redirección del portapapeles. La carpeta compartida con el cliente se montó en solo lectura. La [guía de revisión](orca/astra-neon.md) recoge los requisitos y los casos ficticios para una prueba posterior.
+
+| Fase | Estado | Evidencia y alcance del ensayo |
+| --- | --- | --- |
+| Red de los invitados | VERIFICADO | Solo se observó la interfaz de bucle local. No se probó una lista de destinos permitidos en red. |
+| Astra · Codex CLI 0.180.0 | VERIFICADO | Tras el ajuste temporal descrito abajo, `config/read` mostró `gpt-6.3-astra`, `read-only`, `never` y la desactivación de aplicaciones, consola, memorias y los tres servidores MCP del ensayo. |
+| Astra · aislamiento de comandos (MXC) | VERIFICADO | Un comando de prueba devolvió el texto esperado. La misma cuenta pudo crear una carpeta de prueba en el invitado fuera de MXC. Con MXC en solo lectura se denegó esa operación. |
+| Neon · Antigravity CLI 1.6.4 | VERIFICADO | El cliente aceptó el perfil B como argumento JSON y rechazó una copia truncada. El resultado acredita la lectura del argumento. |
+| Neon · inicio autenticado | SIN ACCESO | No había sesión autenticada. Faltó comprobar el modelo y `request-review` en `init`, así como los permisos efectivos. |
+| Tilo y Lirio | NO EJECUTADO | No hubo consultas a los modelos. Las respuestas de referencia son criterios de aceptación. |
+
+**Incidencia de Codex 0.180.0.** Con el perfil vacío, declarar solo `mcp_servers.node_repl.enabled=false` produjo un error de transporte. En ese ensayo se mantuvo el servidor deshabilitado y se indicó temporalmente en `mcp_servers.node_repl.command` una ruta de prueba cuya inexistencia se había comprobado. Se repitió `config/read`. La [validación del transporte en esa versión](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/config/src/mcp_types.rs#L534-L591) explica por qué hace falta una definición válida. Si falla la comprobación, detén la revisión.
+
+**Límites.** El ensayo no demuestra que Home carezca de acceso administrativo a los invitados ni que los modelos estén disponibles. Este resumen omite ejecutables, archivos de arranque, rutas locales, datos de cuenta y registros originales. No se repitió el ensayo al preparar esta edición pública.
+
+Las referencias de [Microsoft sobre Windows Sandbox](https://learn.microsoft.com/es-es/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file), [OpenAI sobre el aislamiento de comandos en Windows](https://developers.openai.com/codex/windows/) y [Google sobre la ejecución no interactiva](https://antigravity.google/docs/cli/headless/) describen las funciones de cada producto. Los resultados de la tabla corresponden al ensayo local.
+
 # Orca con Codex · Consulta editorial · 25 de diciembre de 2026
 
 **VERIFICADO en el espacio de mantenimiento de Nauscopio.** Se repitieron dos encargos en chats nuevos, sin pedir la lectura de la guía ni mencionar su versión. Se usaron las rutas con `taller/` del [fragmento de AGENTS.md](orca/AGENTS.md).
@@ -8,6 +27,20 @@
 | Revisar una entradilla | Consulta de ambos archivos | Guía y registro completos |
 
 Las salidas de las herramientas se cotejaron con el contenido local de la guía V1.3.11 y del registro. Las dos sesiones posteriores consultaron primero la guía y después el registro. La prueba acredita la lectura a petición de las instrucciones del proyecto en esos casos. No acredita precarga universal ni recarga de chats abiertos. El registro público omite el historial privado. No se ensayaron los otros prefijos del [ejemplo de configuración](README.md#orca-con-codex).
+
+# Consumo de contexto en Codex
+
+**29 de diciembre de 2026.** Se comparó el [ejemplo de configuración](README.md#lecturas-y-contexto-en-codex) con una referencia sin la pauta y con un límite de 10.000 tokens. Se abrieron conversaciones nuevas de Codex CLI 0.180.0 en modo de solo lectura y sin memoria. Se repitieron seis tareas ficticias con el mismo modelo, las mismas preguntas y los mismos documentos. En la segunda ronda se invirtió el orden de cada pareja.
+
+| Comprobación | Estado | Alcance |
+| --- | --- | --- |
+| Ajustes del ejemplo | VERIFICADO | En una comprobación separada, `config/read` devolvió el límite de 4.000 tokens y la pauta de brevedad. Tras retirar ambas claves del perfil temporal, se recuperaron los valores anteriores. |
+| Consumo acumulado | VERIFICADO | En esta muestra se generaron menos tokens de salida y aumentó el total de entrada y salida. Las consultas adicionales cuentan. |
+| Uso habitual en Orca y Antigravity | NO EJECUTADO | El ensayo de consumo se limitó a Codex. El resultado depende de las tareas y del contexto de cada cliente. |
+
+Para probar el efecto de los documentos largos, prepara dos partes ficticios con texto de relleno. Sitúa una incidencia al principio del primero y en el centro del segundo. Añade al final de ambos una corrección ya comprobada. En cada conversación pide el parte completo y solicita el código de la incidencia, el problema, la prueba pendiente y la corrección. Permite consultar tramos si se corta la lectura.
+
+Compara el perfil de partida con la pauta sola, el límite solo y ambos ajustes. Invierte el orden al repetir. Registra los aciertos y las consultas por separado. Usa el acumulado final de cada conversación. La entrada ya incluye los tokens reutilizados en caché. Sumarlos otra vez inflaría el resultado. Los contadores por sí solos no indican el coste económico ni la cuota disponible.
 
 # Guía editorial V1.3.11 · 25 de diciembre de 2026
 

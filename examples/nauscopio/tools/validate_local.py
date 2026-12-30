@@ -134,8 +134,10 @@ def _check_attr_jsdelivr(tag, attr_name, attr_val, findings, *, line=None):
 
 
 def check_jsdelivr(text, findings):
-    for match in JSDELIVR_UNPINNED.finditer(text):
-        findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
+    # Sin esta subcadena obligatoria, cada URL puede volver a recorrer el resto del CSS.
+    if re.search(r"@(?:main|latest)", text, re.IGNORECASE):
+        for match in JSDELIVR_UNPINNED.finditer(text):
+            findings.append(f"GOV-04: URL jsDelivr sin SHA completo ({match.group(0).strip()})")
     for match in JSDELIVR_NAUSCOPIO.finditer(text):
         ref = match.group(1)
         if ref is None or ref == "":
@@ -164,6 +166,9 @@ def private_path_present(text):
     # Las entidades solo requieren otra inspección si cambian el texto.
     values = (text,) if decoded == text else (text, decoded)
     for value in values:
+        # Las tres expresiones requieren alguna barra. Evita recorrer listas largas de puntos.
+        if len(value) >= 4096 and "/" not in value and "\\" not in value:
+            continue
         if PRIVATE_PATH.search(value) or NETWORK_LOCAL_PATH.search(value):
             return True
         for match in ABSOLUTE_WINDOWS_PATH.finditer(value):
@@ -732,13 +737,25 @@ def _check_single_js(node, block, findings, *, timeout=None):
 
 # Integridad documental opcional. Se trabaja sobre el texto ya leído por inspect_html.
 _VERSION = re.compile(r"(?i)\b(?:v(?=\d)|(?<!\d\s)v(?:ersion|ersión|ersió)?\.?\s*)(\d+(?:\.\d+)*(?:-[a-z]{2})?)\b")
+_SUPER_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+_SUPER_INT = re.compile(r"[⁺⁻]?[" + _SUPER_DIGITS + r"]+")
+_FROM_SUPER = str.maketrans(_SUPER_DIGITS + "⁺⁻", "0123456789+-")
+
+
+def _powers(text):
+    # Delimitar el exponente para que 10³4 no se lea como 10³⁴.
+    return _SUPER_INT.sub(lambda m: "^{" + m[0].translate(_FROM_SUPER) + "}", text)
+
+
 _QUANTITY = re.compile(
-    r"(?<![\w.])(?P<sign>[+−-]?)(?:(?P<currency>[€$£])\s*)?"
+    r"(?<![\w.])(?:(?P<currency_first>[€$£])\s*(?P<after>[+−-])[ \u00a0\u202f]*|"
+    r"(?P<sign>[+−-]?)(?:(?P<currency>[€$£])\s*)?)"
     r"(?P<number>\d+(?:[.,]\d+|[ \u00a0\u202f]\d{3}(?!\d))*)"
-    r"(?P<exponent>[eE][+−-]?\d+)?"
-    r"(?:\s*(?P<unit>°[CF]|[%‰€$£Ω°]|(?:[kMGTmunµμ]?m(?:[²³]|/(?:h|s²?))|"
+    r"(?P<exponent>[eE][+−-]?\d+|\^\{[+−-]?\d+\})?"
+    r"(?:\s*(?P<unit>°[CF]|[%‰€$£Ω°]|(?:[kMGTmunµμ]?m/(?:h|s)|"
     r"[kMGTmunµμ]?(?:Hz|Wh|W|V|A|F|H|s|m|g|J|Ω|B|Pa)|"
-    r"dB(?:A|FS|V|m)?|ppm|EUR|USD|GBP|p\.p\.)(?!\w|['’]\w)))?"
+    r"dB(?:A|FS|V|m)?|ppm|EUR|USD|GBP|p\.p\.)(?!\w|['’]\w))"
+    r"(?P<unit_power>\^\{[+−-]?\d+\})?)?"
 )
 _GEOMETRY = set("viewbox d points x y x1 y1 x2 y2 cx cy r rx ry width height transform "
                 "pathlength preserveaspectratio data-value data-series data-scale".split())
@@ -760,7 +777,7 @@ _DECADE_WORDS = {
            dict(zip(words.split(), range(20, 100, 10))))
     for lang, (prefix, words) in _DECADES.items()
 }
-_HEADING_NUMBER = re.compile(r"^(\d+(?:\.\d+)+)\.\s+(?=[¿¡«“]*[^\W\d_])")
+_HEADING_NUMBER = re.compile(r"^\f*(\d+(?:\.\d+)+)\f*\.\s+(?=[¿¡«“]*[^\W\d_])")
 _HIDDEN_STYLE = re.compile(
     r"(?i)(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))"
     r"\s*(?:!\s*important\s*)?(?:;|$)"
@@ -770,15 +787,23 @@ _HIDDEN_STYLE = re.compile(
 def _quantities(text, lang):
     """Normaliza decimales y agrupaciones válidas sin redondear a coma flotante."""
     decimal, group = (".", ",") if lang == "en" else (",", ".")
+    text = _powers(text)
+    # Una llamada numérica ocupa su lugar entre las medidas aunque la unidad
+    # o la escala estén al otro lado de la llamada, dentro del mismo importe.
+    previous = 0
     for match in _QUANTITY.finditer(text):
+        for _ in range(text.count("\f", previous, match.start())):
+            yield "", "nota"
+        previous = match.start()
         raw = "".join(match["number"].split())
         whole, sep, fraction = raw.partition(decimal)
         if re.fullmatch(r"\d{1,3}(?:" + re.escape(group) + r"\d{3})+", whole):
             whole = whole.replace(group, "")
         if whole.isdigit() and (not sep or fraction.isdigit()):
             raw = (whole.lstrip("0") or "0") + ("." + fraction.rstrip("0")).rstrip(".")
-        unit = match["currency"] or match["unit"] or ""
+        unit = match["currency_first"] or match["currency"] or match["unit"] or ""
         unit = {"EUR": "€", "USD": "$", "GBP": "£"}.get(unit, unit).replace("μ", "µ")
+        unit += (match["unit_power"] or "").replace("−", "-")
         # Una década en inglés no representa tiempo en segundos.
         if (lang == "en" and unit == "s" and match.start("unit") == match.end("number")
                 and re.fullmatch(r"[12]\d{2}0", match["number"])
@@ -793,16 +818,49 @@ def _quantities(text, lang):
         elif not unit and _EURO.match(text, match.end()):
             unit = "€"
         exponent = (match["exponent"] or "").lower().replace("−", "-")
-        yield match["sign"].replace("−", "-") + raw + exponent, unit
+        sign = match["after"] or match["sign"]
+        yield sign.replace("−", "-") + raw + exponent, unit
+    for _ in range(text.count("\f", previous)):
+        yield "", "nota"
 
 
-def _numbers(text, lang, tag):
+def _formula_amounts(parts):
+    """Separar cantidades junto a una frontera de fórmula en línea."""
+    if None not in parts:
+        return "".join(parts)
+    text = "".join(part for part in parts if part is not None)
+    # No cortar una unidad, una potencia ni la continuación de un decimal.
+    boundary = re.compile(r"(?<!\d[eE])(?:(?<=\w)(?=[+−-]\d)|(?<=[^\W\d])(?=\d))")
+    result = []
+    pos = 0
+    for part in parts:
+        if part is None:
+            if boundary.match(text, pos):
+                result.append("\v")
+        else:
+            result.append(part)
+            pos += len(part)
+    return "".join(result)
+
+
+def _number_tokens(text, lang, tag):
     # Un epígrafe 3.10. no es el decimal inglés 3.1.
     if tag in ("li", "h1", "h2", "h3", "h4", "h5", "h6"):
         label = _HEADING_NUMBER.match(text)
         if label:
-            return ((label[1], "epígrafe"), *tuple(_quantities(text[label.end():], lang)))
-    values = tuple(_quantities(text, lang))
+            # La etiqueta incluye separadores que pueden contener llamadas.
+            before = (("", "nota"),) * label.start(1)
+            after = (("", "nota"),) * text.count("\f", label.end(1), label.end())
+            return (*before, (label[1], "epígrafe"), *after, *_quantities(text[label.end():], lang))
+    return tuple(_quantities(text, lang))
+
+
+def _numbers(text, lang, tag, notes=()):
+    values = _number_tokens(text, lang, tag)
+    if notes:
+        # Vincular cada llamada en orden de lectura antes de mover el importe.
+        calls = iter(notes)
+        values = tuple((next(calls), u) if u == "nota" else (n, u) for n, u in values)
     if tag == "p" and lang in _DECADE_WORDS and _DECADE_WORDS[lang][0].search(text):
         pattern, decades = _DECADE_WORDS[lang]
         # Solo inferir el siglo cuando lo delimitan varias fechas del párrafo.
@@ -819,14 +877,18 @@ def _numbers(text, lang, tag):
     if tag == "p" and "=" not in text and "\n" not in text:
         years = [i for i, (n, u) in enumerate(values) if not u and re.fullmatch(r"[12]\d{3}", n)]
         money = [i for i, (_, u) in enumerate(values) if u.startswith(("€", "$", "£"))]
-        if years and len(money) == 1 and money[0] == years[0] + 1:
-            i = years[0]
-            values = values[:i] + (values[i + 1], values[i]) + values[i + 2:]
+        if years and len(money) == 1 and money[0] > years[0]:
+            i, j = years[0], money[0]
+            if all(u == "nota" for _, u in values[i + 1:j]):
+                end = j + 1
+                while end < len(values) and values[end][1] == "nota":
+                    end += 1
+                values = values[:i] + values[j:end] + values[i:j] + values[end:]
     return values
 
 
 def _formula(text, lang):
-    compact = re.sub(r"\s+", "", text).replace("−", "-")
+    compact = re.sub(r"\s+", "", _powers(text)).replace("−", "-")
     if lang != "en":
         compact = re.sub(r"(?<=\d),(?=\d)", ".", compact)
     return compact
@@ -845,6 +907,15 @@ def _split_explanation(text):
     return [text]
 
 
+class _Note(str):
+    """Una llamada conserva sus cifras y separa el texto sin cortar una unidad."""
+
+    def __new__(cls, numbers):
+        marker = super().__new__(cls, "\f")
+        marker.numbers = numbers
+        return marker
+
+
 class _Document(HTMLParser):
     """Inventario por bloque, con líneas para localizar la primera diferencia de cada tipo."""
 
@@ -861,18 +932,57 @@ class _Document(HTMLParser):
         self.math_depth = 0
         self.items = {}
         self.versions = {}
+        self.leading_link = False
         # Con o sin <body>, registrar cada tramo suelto antes del bloque siguiente.
         self.loose_text = []
+        self.equations = {}
+        self.formula_numbers = {}
         self.loose_line = None
         self.feed(text)
         self.close()
         self._flush_loose_text()
 
-    def _flush_loose_text(self):
+    def _flush_loose_text(self, inline=None):
+        if self.loose_line is None and inline is not None:
+            self.loose_line = self.getpos()[0]
         if self.loose_line is not None:
-            self._record_block("body", "text", self.loose_line, self.loose_text)
+            self._record_block("body", "text", self.loose_line, self.loose_text, inline=inline)
         self.loose_text.clear()
-        self.loose_line = None
+        if inline is None:
+            self.loose_line = None
+
+    def _open_badge(self):
+        # Solo el texto propio de la insignia abre un tramo. Si envuelve una
+        # llamada o fórmula, el elemento interior conserva su función.
+        for i in range(len(self.stack) - 1, -1, -1):
+            tag, role, line, parts = self.stack[i]
+            if role == "badge" and not any(r in ("sup", "note") for _, r, _, _ in self.stack):
+                role = self._flush_container(parts, "text") or "text"
+                self.stack[i] = (tag, role, line, parts)
+            if role:
+                break
+
+    def _flush_container(self, inline, child_role):
+        # El texto directo antes de un bloque hijo precede a sus cifras.
+        # Conservar completas las fórmulas. Las celdas se cuentan al cierre.
+        for tag, role, line, chunks in reversed(self.stack):
+            if role:
+                if role in ("formula-inline", "badge-inline", "badge"):
+                    continue
+                if role == "formula" and child_role:
+                    if inline is not None:
+                        # Una insignia puede contener la unidad de la cifra anterior.
+                        # Solo una fórmula anidada necesita además su propia firma.
+                        self.formula_numbers[id(chunks)].append(None)
+                        return "formula-inline" if child_role == "formula" else "badge-inline"
+                    direct = self.formula_numbers[id(chunks)]
+                    self._record_numbers(tag, line, direct, partial=True)
+                    direct.clear()
+                elif role == "text" and ((self.strict and inline is not None) or chunks or id(chunks) in self.equations):
+                    self._record_block(tag, role, line, chunks, partial=True, inline=inline if self.strict else None)
+                    chunks.clear()
+                return
+        self._flush_loose_text(inline if self.strict else None)
 
     def record(self, kind, value, line):
         if self.strict or kind == "cifras/unidades":
@@ -905,12 +1015,38 @@ class _Document(HTMLParser):
         elif tag in ("p", "td", "th", "li", "dt", "dd", "figcaption", "text", "summary",
                      "h1", "h2", "h3", "h4", "h5", "h6", "div", "section", "article"):
             role = "text"
-        if role or "badge" in classes or tag in ("header", "footer", "details", "aside"):
-            self._flush_loose_text()
+        if tag in ("header", "footer"):
+            role = role or "text"
+        children = []
+        if role or tag in ("details", "aside"):
+            inline = (role == "formula" or "badge" in classes) and tag not in (
+                "article", "section", "div", "p", "li", "td", "th", "header", "footer")
+            role = self._flush_container(children if inline else None, role) or role
+        if role == "formula":
+            self.formula_numbers[id(children)] = []
+        if tag == "sup" and not role:
+            reference = (a.get("role") in ("doc-noteref", "doc-biblioref")
+                         or classes & {"footnote", "footnote-ref", "reference", "noteref"}
+                         or self.leading_link)
+            role = "note" if reference else "sup"
+        elif tag == "a":
+            # <a><sup>2</sup></a> puede ser una llamada. En <a>10 m<sup>2</sup></a>
+            # el enlace ya contiene texto y el superíndice pertenece a la medida.
+            self.leading_link = (a.get("href", "").startswith("#")
+                                 or a.get("role") in ("doc-noteref", "doc-biblioref"))
+            for i in range(len(self.stack) - 1, -1, -1):
+                parent, kind, start, parts = self.stack[i]
+                if kind == "sup" and (self.leading_link or a.get("href")):
+                    self.stack[i] = (parent, "note", start, parts)
+                if kind and kind != "badge":
+                    break
         if tag in ("section", "details", "aside", "article"):
             self.section += 1
         if tag not in VOID_TAGS:
-            if role or "badge" in classes or tag in ("header", "footer"):
+            # Aplazar la separación hasta encontrar contenido que no sea una nota.
+            if not role and "badge" in classes:
+                role = "badge"
+            if role:
                 for _, parts in self.visible_versions.values():
                     parts.append(" ")
             if tag in ("header", "footer") or "badge" in classes:
@@ -918,12 +1054,11 @@ class _Document(HTMLParser):
                 region = "footer" if tag == "footer" or any(
                     t == "footer" for t, *_ in self.stack) else "header"
                 self.visible_versions[len(self.stack) + 1] = (region, [])
-                role = role or "text"
             if tag == "math":
                 self.math_depth += 1
             if self.math_depth:
                 self.record("fórmula MathML", tag, line)
-            self.stack.append((tag, role, line, []))
+            self.stack.append((tag, role, line, children))
         if tag in ("article", "section", "aside", "details", "summary", "p", "figure", "table", "svg",
                    "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd"):
             self.record("estructura", (tag, a.get("id")), line)
@@ -962,20 +1097,37 @@ class _Document(HTMLParser):
         if self.stack and self.stack[-1][1] == "omit":
             return
         if data.strip():
+            if self.visible_versions:
+                self._open_badge()
+            self.leading_link = False
             self._fill_cell()
         if self.hidden_depth is None:
             for _, chunks in self.visible_versions.values():
                 chunks.append(data)
         if self.math_depth and data.strip():
             self.record("fórmula MathML", ("texto", _formula(data, self.lang)), self.getpos()[0])
+        # Reservar el salto de página como separador interno para llamadas.
+        self._collect_text(data.replace("\f", "\v"))
+
+    def _collect_text(self, data):
         # La fórmula abarca también el texto de sus bloques descendientes.
         collected = False
         for _, role, _, chunks in reversed(self.stack):
+            if role in ("sup", "note"):
+                chunks.append(data)
+                return
+            # Cada fórmula conserva la expresión completa para el cotejo estricto.
+            # Solo el bloque más próximo cuenta las cifras de este tramo.
+            if role == "formula-inline":
+                chunks.append(data)
+                continue
+            if role == "formula" and not collected:
+                self.formula_numbers[id(chunks)].append(data)
             if role == "formula" or (role == "text" and not collected):
                 chunks.append(data)
                 collected = True
         if not collected and not any(t in ("head", "title") for t, *_ in self.stack):
-            if self.loose_line is None and data.strip():
+            if self.loose_line is None and (data.strip() or isinstance(data, _Note)):
                 self.loose_line = self.getpos()[0]
             self.loose_text.append(data)
 
@@ -985,6 +1137,8 @@ class _Document(HTMLParser):
         depth = len(self.stack)
         if self.hidden_depth == depth:
             self.hidden_depth = None
+        if tag == "a":
+            self.leading_link = False
         self.biblio_depths.discard(depth)
         _, role, line, chunks = self.stack.pop()
         if role == "omit":
@@ -998,6 +1152,27 @@ class _Document(HTMLParser):
             region, parts = self.visible_versions.pop(depth)
             for match in _VERSION.finditer("".join(parts)):
                 self.versions.setdefault(region, set()).add(match[1])
+        if role == "badge":
+            return  # La insignia no tenía texto propio.
+        if role in ("sup", "note"):
+            # Un exponente puede llevar su propia llamada. Conservar ambos
+            # valores sin convertir la llamada en una cifra del exponente.
+            nested = [part for part in chunks if isinstance(part, _Note)]
+            value = "".join(part for part in chunks if not isinstance(part, _Note)).strip()
+            if role == "note":
+                numbers = tuple(_quantities(value, self.lang))
+                value = _Note(numbers) if numbers else "\v"
+            elif re.fullmatch(r"[+−-]?\s*\d+", value):
+                value = "^{" + "".join(value.split()).replace("−", "-") + "}"
+            self._collect_text(value)
+            for note in nested:
+                self._collect_text(note)
+            return
+        if role in ("formula-inline", "badge-inline"):
+            for _, parent, _, parts in reversed(self.stack):
+                if parent == "formula":
+                    self.formula_numbers[id(parts)].append(None)
+                    break
         if role:
             for _, parts in self.visible_versions.values():
                 parts.append(" ")
@@ -1014,9 +1189,17 @@ class _Document(HTMLParser):
         if role:
             self._record_block(tag, role, line, chunks, version_block)
 
-    def _record_block(self, tag, role, line, chunks, version_block=False):
-        text = "".join(chunks).strip()
-        if role == "formula":
+    def _record_block(self, tag, role, line, chunks, version_block=False, *, partial=False, inline=None):
+        raw = "".join(chunks)
+        # Para la ecuación completa guardar cada tramo y la lista del hijo en línea.
+        # El analizador rellenará esa lista antes de cerrar el bloque exterior.
+        if inline is not None:
+            self.equations.setdefault(id(chunks), []).append((raw, inline))
+            text = ""
+        else:
+            prefix = self.equations.pop(id(chunks), [])
+            text = ("".join(before + "".join(child) for before, child in prefix) + raw).strip()
+        if role in ("formula", "formula-inline"):
             self.record("fórmula", _formula(text, self.lang), line)
         elif role == "text":
             if re.fullmatch(r"\w+(?:\([^=]*\))?\s*=[^=]+", text):
@@ -1034,11 +1217,27 @@ class _Document(HTMLParser):
                     signature = _formula(text, self.lang)
                 self.record("fórmula", signature, line)
         if role in ("text", "formula"):
-            if self.visible_versions or version_block:
-                text = _VERSION.sub(" ", text)
-            values = _numbers(text, self.lang, tag)
-            if values or tag in ("td", "th") or (self.strict and tag == "p"):
-                self.record("cifras/unidades", (tag, values), line)
+            parts = self.formula_numbers.pop(id(chunks)) if role == "formula" else chunks
+            self._record_numbers(tag, line, parts, version_block, partial=partial)
+
+    def _record_numbers(self, tag, line, parts, version_block=False, *, partial=False):
+        # El cotejo numérico procesa cada tramo una sola vez en orden de lectura.
+        raw = _formula_amounts(parts)
+        notes = [part.numbers for part in parts if isinstance(part, _Note)]
+        text = raw.strip()
+        if "\f" in raw:
+            # Recortar la sangría y los saltos exteriores como de costumbre,
+            # pero reponer las llamadas que strip considera espacios.
+            start = len(raw) - len(raw.lstrip())
+            left = raw.count("\f", 0, start)
+            right = raw.count("\f", start + len(text))
+            text = "\f" * left + text + "\f" * right
+        if self.visible_versions or version_block:
+            # Una versión no puede absorber el separador de una llamada.
+            text = "\f".join(_VERSION.sub(" ", part) for part in text.split("\f"))
+        values = _numbers(text, self.lang, tag, notes)
+        if values or (not partial and (tag in ("td", "th") or (self.strict and tag == "p"))):
+            self.record("cifras/unidades", (tag, values), line)
 
 
 def _document_diff(name_a, a, name_b, b, strict):

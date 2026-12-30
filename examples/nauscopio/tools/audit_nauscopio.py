@@ -20,7 +20,7 @@ from pathlib import Path
 import re
 import sys
 import time
-from typing import Any
+from typing import Any, Iterator
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urljoin, urlparse, urlunparse
 from urllib.request import Request, urlopen
@@ -215,7 +215,8 @@ class PageParser(HTMLParser):
         self.filter_pills_texts: list[str] = []
         self.visible_markers: list[str] = []
 
-        self._tag_stack: list[str] = []
+        # Each level inherits marker exclusion. Keep the document level on stray closes.
+        self._marker_exclusions: list[bool] = [False]
         self._p52_depth: int = 0
         self._filter_pills_depth: int = 0
         self._in_json_ld: bool = False
@@ -225,6 +226,7 @@ class PageParser(HTMLParser):
         self._in_h3: bool = False
         self._h3_buf: list[str] = []
 
+    _IGNORED_TAGS = frozenset({"script", "style", "code", "pre"})
     _VOID_TAGS: frozenset[str] = frozenset(
         {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
     )
@@ -243,7 +245,7 @@ class PageParser(HTMLParser):
         ad = _attr_map(attrs)
         is_void = t in self._VOID_TAGS
         if not is_void:
-            self._tag_stack.append(t)
+            self._marker_exclusions.append(self._marker_exclusions[-1] or t in self._IGNORED_TAGS)
 
         if t == "html" and not self.html_lang:
             self.html_lang = ad.get("lang", "").strip()
@@ -342,8 +344,9 @@ class PageParser(HTMLParser):
         t = tag.lower()
         if t in self._VOID_TAGS:
             return
-        if self._tag_stack:
-            self._tag_stack.pop()
+        # A mismatched close still removes exactly one open level.
+        if len(self._marker_exclusions) > 1:
+            self._marker_exclusions.pop()
 
         if t == "div" and self._p52_depth > 0:
             self._p52_depth -= 1
@@ -379,8 +382,7 @@ class PageParser(HTMLParser):
         if self._filter_pills_depth > 0:
             self.filter_pills_texts.append(data)
 
-        ignored_tags = {"script", "style", "code", "pre"}
-        if not any(tag in ignored_tags for tag in self._tag_stack):
+        if not self._marker_exclusions[-1]:
             m = VISIBLE_MARKER_RE.search(data)
             if m:
                 self.visible_markers.append(m.group(1))
@@ -773,6 +775,29 @@ def audit_cross_page(
             front_by_lang[FRONT_PAGES[slug]] = p
 
     # 1. Mirror hreflang reciprocity (GOV-03, COD-07.C, CNT-05)
+    # Resolve each target's return links only as far as the first match.
+    # An invalid later href must not raise until a lookup reaches it.
+    # Share the inventory keys: expanding short relative links under a long
+    # path must not retain a separate copy of the full URL for every edge.
+    inventory_urls = {url: url for url in page_map}
+    returns: dict[str, tuple[set[str], Iterator[tuple[str, str]]]] = {}
+
+    def links_back(target: PageAudit, source: str) -> bool:
+        if target.url not in returns:
+            returns[target.url] = set(), iter(target.hreflangs)
+        seen, remaining = returns[target.url]
+        if source in seen:
+            return True
+        for _, href in remaining:
+            if not href:
+                continue
+            destination = inventory_urls.get(normalize_url(urljoin(target.url, href)))
+            if destination is not None:
+                seen.add(destination)
+            if destination == source:
+                return True
+        return False
+
     for page in pages:
         if page.status_code != 200:
             continue
@@ -812,12 +837,7 @@ def audit_cross_page(
                 )
                 continue
             if hl.lower() != "x-default":
-                reciprocal = any(
-                    normalize_url(urljoin(target_page.url, t_href)) == norm_a
-                    for _, t_href in target_page.hreflangs
-                    if t_href
-                )
-                if not reciprocal:
+                if not links_back(target_page, norm_a):
                     findings.append(
                         Finding(
                             rule_id="COD-07.C/CNT-05",
