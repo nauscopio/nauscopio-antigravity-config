@@ -7,7 +7,7 @@ Esta revisión parte de la edición saneada del 11-12-2026. El [núcleo común](
 | Entorno | Entrada |
 | --- | --- |
 | Antigravity / Gemini | [Configuración global y proyecto](../README.md) |
-| Orca con Codex | [Consulta editorial](#orca-con-codex) · [Fragmento de AGENTS.md](orca/AGENTS.md) |
+| Orca con Codex | [Lanzador y permisos](#lanzador-de-orca-y-permisos) · [Data360](#data360-bajo-demanda) · [Consulta editorial](#orca-con-codex) · [Fragmento de AGENTS.md](orca/AGENTS.md) |
 | Revisores de Orca | [Astra y Neon para texto](orca/astra-neon.md) · [Pruebas sin conexión](VALIDACION.md#astra-y-neon-en-windows) |
 | T3 Code | [Cuatro acciones para el proyecto](t3/README.md) |
 | ChatGPT personal y proyecto | [ChatGPT R2 / R9](chatgpt/README.md) |
@@ -30,6 +30,44 @@ Integra el [fragmento editorial](orca/AGENTS.md) en el `AGENTS.md` de la raíz d
 Comprueba que se pueden leer la [guía](../examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y el [registro público](../examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La regla se aplica a la edición de textos de Nauscopio en ese espacio. No requiere instalar el perfil experimental de Codex ni cambiar permisos.
 
 Abre un chat nuevo y pide una corrección breve sin nombrar los archivos. Antes de dar por buena la activación, verifica en las herramientas que se leyeron ambos textos antes de responder. Para revertir el cambio, retira solo el fragmento añadido.
+
+## Lanzador de Orca y permisos
+
+En **Ajustes → Agentes → Permisos**, toma **Pedir aprobación** como referencia para chats nuevos. Conserva los chats existentes. Al cambiar de proveedor, revisa el modo del chat antes de continuar. Los [argumentos personalizados](https://github.com/stablyai/orca/blob/2d3bcd8f7ad20ac9fbd50d17157d68a813ee0189/docs/site/content/docs/settings.mdx) pueden mantenerse aunque cambie la preferencia general.
+
+Si el chat no indica **Pedir aprobación**, no continúes con la prueba. En el siguiente turno autorizado, comprueba los argumentos efectivos del proceso correspondiente sin guardar la línea completa. En Claude debe faltar `--dangerously-skip-permissions` y en Codex, `--dangerously-bypass-approvals-and-sandbox`. Si el modo y el proceso discrepan, detén la tarea afectada. Pedir aprobación no garantiza aislamiento. Para acreditar solo lectura hay que comprobar por separado una lectura permitida y una escritura denegada sobre un testigo autorizado, con inventario y huellas intactos.
+
+### Codex solo dentro de Orca
+
+Si deseas prescindir de los servidores de Node y de control del ordenador en Orca, guarda primero el comando y los argumentos anteriores. En **Ajustes → Agentes**, abre la [fila de Codex](https://github.com/stablyai/orca/blob/2d3bcd8f7ad20ac9fbd50d17157d68a813ee0189/docs/site/content/docs/model/agents-sessions.mdx). Conserva el ejecutable en **Comando** y añade cada par `-c` una sola vez en **Argumentos**, junto a las opciones compatibles. Este ejemplo muestra la orden resultante sin otras personalizaciones.
+
+```text
+codex -c mcp_servers.node_repl.enabled=false -c plugins.unified-computer-use@openai-bundled.mcp_servers.cua_repl.enabled=false
+```
+
+Usa el ejemplo solo si existen esas definiciones y `node_repl` dispone de un transporte válido. La segunda clave corresponde a un [servidor de complemento](https://developers.openai.com/plugins/build/plugins). Comprueba en un chat nuevo que ambos están desactivados. Si faltan las definiciones o falla el arranque, restaura los argumentos anteriores. Evita trasladar estos ajustes al TOML compartido. Desktop, abierto por separado, conserva su propia configuración. Comprueba allí las capacidades que ya tenía. Para deshacer el cambio, retira solo los dos pares añadidos.
+
+**Analítica y conexiones.** [`analytics.enabled=false`](https://developers.openai.com/codex/config-reference/) desactiva el exportador integrado de métricas de Statsig. Los exportadores OTLP configurados expresamente funcionan por separado. Si Desktop inicia el proceso con `features.statsig_gates=true`, ese [argumento tiene prioridad](https://developers.openai.com/codex/config-basic/) sobre `statsig_gates=false` en la sección `[features]` de `config.toml`. El valor efectivo depende del arranque. Ninguno de estos ajustes garantiza ausencia de conexiones. Comprueba el tráfico del proceso por separado si necesitas verificarlo. Evita copiar claves experimentales de otra versión.
+
+## Data360 bajo demanda
+
+El protocolo MCP permite que cada cliente use herramientas externas. Deja desactivado el servidor opcional [Data360 del Banco Mundial](https://worldbank.github.io/data360-mcp/) en **Orca y Antigravity por separado**. Si falta y no lo necesitas, déjalo sin añadir. Comprueba también si aparece por otra vía, como el proveedor o un complemento. Conserva el INE y los demás servidores.
+
+- **Orca.** En [Servidores MCP](https://github.com/stablyai/orca/blob/2d3bcd8f7ad20ac9fbd50d17157d68a813ee0189/docs/site/content/docs/agents/mcp-servers.mdx), comprueba el equipo, los agentes y los espacios de trabajo, incluidos los futuros. Un servidor nuevo puede quedar disponible para varios agentes. Deja Data360 sin asignar por defecto. Limita cualquier asignación temporal al agente y al espacio autorizados y retírala al terminar. Comprueba el resultado en una sesión nueva. Los agentes que ya se ejecutan en terminales abiertas conservan los servidores con los que arrancaron.
+- **Chat de Codex en Orca.** Usa [`/mcp`](https://github.com/stablyai/orca/blob/2d3bcd8f7ad20ac9fbd50d17157d68a813ee0189/docs/site/content/docs/agents/native-chat.mdx) para [consultar el estado](https://github.com/stablyai/orca/blob/2d3bcd8f7ad20ac9fbd50d17157d68a813ee0189/src/main/codex/structured/session-lifecycle/codex-session-mcp.ts#L106-L134). La consulta no garantiza ausencia de tráfico de red. El interruptor puede [guardar `enabled`](https://github.com/stablyai/orca/blob/2d3bcd8f7ad20ac9fbd50d17157d68a813ee0189/src/main/codex/structured/session-lifecycle/codex-mcp-enabled-write.ts#L7-L43) en la configuración de usuario y también en el TOML de origen si Orca refleja un servidor de ese perfil. **Si Desktop comparte el perfil o desconoces el origen, limítate a consultar el estado.** Solo si has identificado el origen y tienes autorización específica para modificarlo, habilita Data360 desde `/mcp` y deshabilítalo al terminar. Si no aparece el interruptor, limítate a consultar el estado y revisa el origen. Mantén los dos ajustes exclusivos de Orca en el comando de lanzamiento anterior.
+- **Antigravity CLI.** En [`/mcp`](https://antigravity.google/docs/mcp/?tab=cli), selecciona `worldbank-data360`, pulsa Intro y elige **Enable** para la consulta. Al terminar, vuelve a `/mcp`, elige **Disable** y confirma el estado desactivado. **Restart** puede reactivar el servidor.
+
+En Antigravity, haz una copia de `mcp_config.json` e integra solo la entrada necesaria en `mcpServers`, sin duplicarla. `disabled` debe ser el booleano `true`. La cadena `"true"` y el número `1` son incorrectos. No importes este JSON en Orca suponiendo que respetará el mismo ajuste. Consulta la [plantilla de ejemplo](../global/mcp_config.example.json).
+
+En ambos clientes, confirma el estado final antes de otra consulta. Una entrada en caché no demuestra que se haya usado el servidor ni descarta una conexión. Para revertir una prueba, restaura solo la asignación o entrada modificada a partir del respaldo y comprueba que el resto sigue igual.
+
+### Comprobación sin conexión
+
+Desde la raíz de la distribución, verifica la entrada de Data360 con Python. El código de salida debe ser 0. Si en una copia omites `disabled` o lo sustituyes por `false`, `1` o `"true"`, debe ser 1. Esta prueba solo comprueba el valor leído en la plantilla.
+
+```bash
+python -I -B -c "import json, pathlib, sys; data = json.loads(pathlib.Path('global/mcp_config.example.json').read_text(encoding='utf-8')); sys.exit(data['mcpServers']['worldbank-data360'].get('disabled') is not True)"
+```
 
 ## Lecturas y contexto en Codex
 

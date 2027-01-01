@@ -10,7 +10,7 @@
 
 ## Configuración global (`global/`)
 - [global/GEMINI.md](global/GEMINI.md): Reglas globales del usuario (español directo, cambios locales, evidencia real, edición quirúrgica).
-- [global/mcp_config.example.json](global/mcp_config.example.json): Plantilla saneada de MCPs selectivos (INE local + World Bank Data360).
+- [global/mcp_config.example.json](global/mcp_config.example.json): INE local y [Data360 opcional](profiles/README.md#data360-bajo-demanda), desactivado en la plantilla de Antigravity. Comprueba Orca por separado.
 - [global/plugins/base-workflow/rules/AGENTS.md](global/plugins/base-workflow/rules/AGENTS.md): Invariantes de flujo, parada en bucles y relevo (`HANDOFF.md`).
 - [global/plugins/base-workflow/skills/deep-research/SKILL.md](global/plugins/base-workflow/skills/deep-research/SKILL.md): Investigación en paralelo con fuentes primarias, independencia de fuentes, conflictos y umbral de cambio.
 - [global/plugins/base-workflow/skills/verify-readonly/SKILL.md](global/plugins/base-workflow/skills/verify-readonly/SKILL.md): Verificación de solo lectura antes de aceptar cambios multiarchivo o publicar.
@@ -21,7 +21,7 @@
 - [global/skills/swarm-protocol/SKILL.md](global/skills/swarm-protocol/SKILL.md): Protocolo adaptativo (fases 0–5) solo para sesiones `/swarm`.
 
 ## Perfiles por plataforma
-- [Orca con Codex](profiles/README.md#orca-con-codex) y [regla editorial de proyecto](profiles/orca/AGENTS.md). Ajusta las rutas a la raíz del espacio de trabajo.
+- [Orca con Codex](profiles/README.md#orca-con-codex), [lanzador y permisos](profiles/README.md#lanzador-de-orca-y-permisos) y [regla editorial de proyecto](profiles/orca/AGENTS.md). Ajusta las rutas a la raíz del espacio de trabajo.
 - [Astra y Neon en Orca](profiles/orca/astra-neon.md). Perfiles temporales de solo texto, casos ficticios y [límites del ensayo sin conexión](profiles/VALIDACION.md#astra-y-neon-en-windows).
 - [T3 Code](profiles/t3/README.md) y [acciones de ejemplo](profiles/t3/t3.example.json).
 - [ChatGPT R2/R9](profiles/chatgpt/README.md): instrucciones personales, proyecto y [portable R5](profiles/chatgpt/Directivas-portables-R5.md) (mismo cuerpo que R3; elegir una sola copia).

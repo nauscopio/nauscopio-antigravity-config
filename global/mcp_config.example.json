@@ -5,7 +5,8 @@
       "args": []
     },
     "worldbank-data360": {
-      "url": "https://maimcpext.worldbank.org/ext/data360/mcp"
+      "url": "https://maimcpext.worldbank.org/ext/data360/mcp",
+      "disabled": true
     }
   }
 }

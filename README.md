@@ -58,7 +58,7 @@ nauscopio-antigravity-config/
 ├── .gitignore  # Exclusión de archivos locales y temporales
 ├── global/  # Configuración global Antigravity
 │   ├── GEMINI.md  # Preferencias e invariantes globales de Antigravity
-│   ├── mcp_config.example.json  # Plantilla saneada: INE local y World Bank Data360
+│   ├── mcp_config.example.json  # INE local y Data360 opcional desactivado
 │   ├── plugins/
 │   │   └── base-workflow/
 │   │       ├── hooks.json  # Configuración de hooks globales
@@ -336,7 +336,7 @@ Los activos CSS/JS requeridos por DESIGN.md están en [su repositorio de origen]
 - **Antigravity/Gemini:** [global](global/GEMINI.md) y [proyecto de ejemplo](examples/nauscopio/README.md).
 - **ChatGPT** utiliza [R2, R9 y el portable R5](profiles/chatgpt/README.md). La guía compacta de ChatGPT R3 es histórica. El portable de Antigravity R3 sigue vigente en V11.2.4.
 - **Chat On Steroids:** [AGENTS R9 y adaptador V1.6-R7](profiles/chat-on-steroids/README.md). Política de selección y cuota actualizada para la transición de Chat/Work; [validación pública y límites](profiles/VALIDACION.md).
-- [Orca con Codex](profiles/README.md#orca-con-codex) incluye una [regla para AGENTS.md](profiles/orca/AGENTS.md) que pide consultar la guía y el registro antes de editar, incluso si se solicita solo el texto. La [guía de Astra y Neon](profiles/orca/astra-neon.md) explica cómo separar las revisiones técnicas y editoriales y qué se comprobó sin conexión.
+- [Orca con Codex](profiles/README.md#orca-con-codex) incluye [ajustes del lanzador y permisos](profiles/README.md#lanzador-de-orca-y-permisos) y una [regla para AGENTS.md](profiles/orca/AGENTS.md) que pide consultar la guía y el registro antes de editar, incluso si se solicita solo el texto. La [guía de Astra y Neon](profiles/orca/astra-neon.md) explica cómo separar las revisiones técnicas y editoriales y qué se comprobó sin conexión.
 - [T3 Code](profiles/t3/README.md) ofrece cuatro acciones de ejemplo para el proyecto. Se excluyen el historial y los ajustes personales.
 - **Codex (experimental):** [Nauscopio-Codex R1.4](profiles/codex-r1.4/README.md), OPS V1.7, preflight de integridad, perfiles separados; APTO CON RESERVAS para publicación documental, NO APTO para activación general o delegación (OPS-17 pendiente). [R1.3 histórica](profiles/codex/README.md) conserva OPS V1.6 sin cambios; no mezclar perfiles.
 - **Recursos comunes:** [directivas y skills](examples/nauscopio/README.md), incluida la [edición editorial V1.3.11](examples/nauscopio/.agents/skills/nauscopio-editorial/SKILL.md) y sus [patrones](examples/nauscopio/.agents/skills/nauscopio-editorial/correcciones-estilo.md). La guía adapta la edición a cada pasaje, conserva el alcance de las afirmaciones y distingue intención, posibilidad, expectativa y garantía. Mantiene bachillerato por defecto y reserva la adaptación a ESO para peticiones expresas. Publicación documental para uso piloto, con reservas: sin prueba de carga automática ni superioridad pedagógica demostrada. Las copias de Codex R1.3/R1.4 conservan sus bytes originales. El portable R3 de Antigravity y R5 de ChatGPT conservan el mismo cuerpo normativo; no cargar ambos.
@@ -349,12 +349,14 @@ Puedes clonar el repositorio o descargarlo en ZIP desde GitHub (**Code → Downl
 | Origen en este repo | Destino en Windows | Destino en macOS / Linux |
 | :--- | :--- | :--- |
 | `global/GEMINI.md` | `%USERPROFILE%\.gemini\config\GEMINI.md` | `~/.gemini/config/GEMINI.md` |
-| `global/mcp_config.example.json` | Copiar y adaptar ruta local a `%USERPROFILE%\.gemini\config\mcp_config.json` (opcional) | `~/.gemini/config/mcp_config.json` (opcional) |
+| `global/mcp_config.example.json` | Integrar solo las entradas necesarias en `%USERPROFILE%\.gemini\config\mcp_config.json` (opcional) | `~/.gemini/config/mcp_config.json` (opcional) |
 | `global/plugins/base-workflow/` | `%USERPROFILE%\.gemini\config\plugins\base-workflow\` | `~/.gemini/config/plugins/base-workflow/` |
 | `global/skills/chatgpt-second-opinion/` | `%USERPROFILE%\.gemini\config\skills\chatgpt-second-opinion\` | `~/.gemini/config/skills/chatgpt-second-opinion/` |
 | `global/skills/gemini-frontend-design/` | `%USERPROFILE%\.gemini\config\skills\gemini-frontend-design\` | `~/.gemini/config/skills/gemini-frontend-design/` |
 | `global/skills/swarm-protocol/` | `%USERPROFILE%\.gemini\config\skills\swarm-protocol\` | `~/.gemini/config/skills/swarm-protocol/` |
 | `examples/nauscopio/` | Referencia para la raíz de tu propio proyecto (`AGENTS.md`, `DESIGN.md`, `.agents/` y `tools/`) | Referencia para la raíz de tu propio proyecto |
+
+[Data360 bajo demanda](profiles/README.md#data360-bajo-demanda) viene desactivado en la plantilla de Antigravity. Conserva la configuración del INE. Si lo añades por primera vez, adapta su ruta de ejemplo. En Orca comprueba Data360 por separado.
 
 ## Verificación rápida tras descargar
 
